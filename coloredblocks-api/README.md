@@ -1,7 +1,7 @@
 # coloredblocks-api
 
 A small Cloudflare Worker that shows the latest versions of my Minecraft mods on my personal website
-([Void Traveler](https://voidtraveler966y.github.io/Void_traveler/)).
+([Void Traveler](https://voidtraveler966.github.io/Void_traveler/)).
 
 Mods it reads (all published by me on CurseForge as **McModder**):
 
