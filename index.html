@@ -805,7 +805,7 @@
                     <div class="mod-actions">
                         <a href="https://voidtraveler966.github.io/mcbotwebsite/#indir" target="_blank" rel="noopener" class="mcbot-site-btn">⬇ MC Bot'u İndir</a>
                         <a href="https://voidtraveler966.github.io/mcbotwebsite/" target="_blank" rel="noopener" class="mcbot-gh-btn">🌐 Site</a>
-                        <a href="https://github.com/VoidTraveler966/mcbot" target="_blank" rel="noopener" class="mcbot-gh-btn">GitHub ↗</a>
+                        <a href="https://github.com/VoidTraveler966/mcbot-lite" target="_blank" rel="noopener" class="mcbot-gh-btn">GitHub ↗</a>
                     </div>
                 </div>
 
@@ -2558,7 +2558,7 @@
         }
 
         // ================= Projelerim: MC Bot sürümleri (GitHub) =================
-        const MCBOT_REPO = 'VoidTraveler966/mcbot';
+        const MCBOT_REPO = 'VoidTraveler966/mcbot-lite';
         let mcbotLoaded = false;
 
         function renderMarkdownLite(md) {
@@ -2586,7 +2586,7 @@
             mcbotLoaded = true;
             let releases;
             try {
-                const c = JSON.parse(sessionStorage.getItem('vt_mcbot') || 'null');
+                const c = JSON.parse(sessionStorage.getItem('vt_mcbot_lite') || 'null');
                 if (c && Date.now() - c.t < 10 * 60 * 1000) releases = c.data;
             } catch (e) {}
             try {
@@ -2597,7 +2597,7 @@
                         tag: r.tag_name, name: r.name, date: r.published_at, pre: r.prerelease, body: r.body || '',
                         downloads: (r.assets || []).reduce((s, a) => s + (a.download_count || 0), 0)
                     }));
-                    try { sessionStorage.setItem('vt_mcbot', JSON.stringify({ t: Date.now(), data: releases })); } catch (e) {}
+                    try { sessionStorage.setItem('vt_mcbot_lite', JSON.stringify({ t: Date.now(), data: releases })); } catch (e) {}
                 }
             } catch (err) { mcbotLoaded = false; return; }
             if (!releases.length) return;
