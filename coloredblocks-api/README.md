@@ -7,6 +7,7 @@ Mods it reads (all published by me on CurseForge as **McModder**):
 
 - [ColoredBlocks By McModder](https://www.curseforge.com/minecraft/mc-mods/coloredblocks-by-mcmodder)
 - [Horse Stats By McModder](https://www.curseforge.com/minecraft/mc-mods/horse-stats-by-mcmodder)
+- [Pet Stats By McModde](https://www.curseforge.com/minecraft/mc-mods/pet-stats-by-mcmodde)
 
 ## What it does
 
@@ -21,6 +22,7 @@ Mods it reads (all published by me on CurseForge as **McModder**):
 
 `GET /coloredblocks`
 `GET /horsestats`
+`GET /petstats`
 
 Example response:
 

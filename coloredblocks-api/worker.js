@@ -7,6 +7,7 @@
 const MODS = {
   'coloredblocks': 'coloredblocks-by-mcmodder',
   'horsestats': 'horse-stats-by-mcmodder',
+  'petstats': 'pet-stats-by-mcmodde',
 };
 const MINECRAFT_GAME_ID = 432;   // CurseForge'da Minecraft'ın oyun numarası
 const MODS_CLASS_ID = 6;         // "Mods" kategorisi
