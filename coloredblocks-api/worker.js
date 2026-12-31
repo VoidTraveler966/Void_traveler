@@ -25,50 +25,10 @@ function json(body, status = 200, extra = {}) {
   });
 }
 
-// Yapıştırırken karışan boşluk, tırnak ve görünmez karakterleri temizler
-function cleanKey(raw) {
-  return String(raw).replace(/[\s\u200B-\u200D\uFEFF"'`]/g, '');
-}
-
-function cfFetch(path, env) {
-  return fetch(`https://api.curseforge.com${path}`, {
-    headers: {
-      'Accept': 'application/json',
-      'User-Agent': 'VoidTraveler-ModAPI/1.0',
-      'x-api-key': cleanKey(env.CF_API_KEY),
-    },
-  });
-}
-
-// /kontrol: anahtarı göstermeden sorunun nerede olduğunu bildirir
-async function diagnose(env) {
-  const raw = String(env.CF_API_KEY), key = cleanKey(raw);
-  const istekler = {};
-  for (const [ad, path] of [
-    ['oyun', `/v1/games/${MINECRAFT_GAME_ID}`],
-    ['arama', `/v1/mods/search?gameId=${MINECRAFT_GAME_ID}&classId=${MODS_CLASS_ID}&slug=${MODS.coloredblocks}`],
-  ]) {
-    try {
-      const res = await cfFetch(path, env);
-      const text = res.ok ? 'tamam' : (await res.text()).split(key).join('***').slice(0, 300);
-      istekler[ad] = { durum: res.status, sunucu: res.headers.get('server'), cevap: text };
-    } catch (e) {
-      istekler[ad] = { hata: String(e.message || e).split(key).join('***') };
-    }
-  }
-  return {
-    anahtar: {
-      uzunluk: key.length,
-      dogruBasliyor: key.startsWith('$2a$10$'),
-      boslukVeyaTirnakVardi: raw !== key,
-      gecersizKarakterVar: /[^A-Za-z0-9$./]/.test(key),
-    },
-    istekler,
-  };
-}
-
 async function cf(path, env) {
-  const res = await cfFetch(path, env);
+  const res = await fetch(`https://api.curseforge.com${path}`, {
+    headers: { 'Accept': 'application/json', 'x-api-key': env.CF_API_KEY },
+  });
   if (!res.ok) throw new Error(`CurseForge ${res.status}`);
   return res.json();
 }
@@ -139,14 +99,6 @@ export default {
     const cache = caches.default;
     // Adres: /coloredblocks, /horsestats (ya da /mod/coloredblocks gibi)
     const key = new URL(request.url).pathname.replace(/^\/(mod\/)?/, '').replace(/\/$/, '').toLowerCase();
-    if (key === 'kontrol') {
-      const checkKey = new Request(new URL('/kontrol', request.url).toString());
-      const old = await cache.match(checkKey);
-      if (old) return old;
-      const res = json(await diagnose(env), 200, { 'Cache-Control': 'public, max-age=20' });
-      ctx.waitUntil(cache.put(checkKey, res.clone()));
-      return res;
-    }
     const slug = MODS[key];
     if (!slug) return json({ error: 'Bilinmeyen mod', mods: Object.keys(MODS) }, 404);
 
