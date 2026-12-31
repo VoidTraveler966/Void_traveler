@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Void Traveler | Uzay İletişim Ağı</title>
-    <meta name="description" content="Void Traveler YouTube kanalının galaktik video arşivi: oyun serileri, oynatma listeleri, ColoredBlocks ve Horse Stats Minecraft modları ve MC Bot.">
+    <meta name="description" content="Void Traveler YouTube kanalının galaktik video arşivi: oyun serileri, oynatma listeleri, ColoredBlocks, Horse Stats ve Pet Stats Minecraft modları ve MC Bot.">
     <meta name="theme-color" content="#050510">
     <link rel="canonical" href="https://voidtraveler966.github.io/Void_traveler/">
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
@@ -833,6 +833,8 @@
                         <div><span>Bedrock</span>1.21.90+</div>
                         <div><span>Çalışma</span>Sadece istemci</div>
                         <div><span>Dil</span>Türkçe · English</div>
+                        <div><span>Sürüm</span><b id="horse-version">1.0.0</b></div>
+                        <div><span>Java İndirme</span><b id="horse-downloads">—</b></div>
                     </div>
                     <div class="mod-actions">
                         <a href="https://voidtraveler966.github.io/horsestatswebsite/#indir" target="_blank" rel="noopener" class="horse-btn">⬇ Horse Stats'ı İndir</a>
@@ -862,6 +864,49 @@
                         <span class="hv beta">1.21.6 – 26.3 BETA</span>
                         <span class="hv ok">Bedrock ✓</span>
                     </div>
+                </div>
+            </div>
+
+            <div class="project-sep"></div>
+
+            <!-- Pet Stats (sürüm ve indirme sayısı API'den güncellenir) -->
+            <h3 class="project-heading">🐾 Pet Stats <small>MINECRAFT Modu · Java</small></h3>
+            <div class="mode-grid">
+                <div class="hud-card horse-card">
+                    <h3>🐾 Pet Stats</h3>
+                    <p class="hud-text">
+                        Evcil hayvanına bak; canını, sahibini ve oturup oturmadığını anında gör.
+                        Kurt, kedi ve papağan için çalışır.
+                    </p>
+                    <div class="mod-specs">
+                        <div><span>Java</span>Fabric 1.20.1 – 26.3</div>
+                        <div><span>Çalışma</span>Sadece istemci</div>
+                        <div><span>Dil</span>Türkçe · English</div>
+                        <div><span>Sürüm</span><b id="pet-version">1.0.0</b></div>
+                        <div><span>Yayın Tarihi</span><b id="pet-date">19 Aralık 2026</b></div>
+                        <div><span>Toplam İndirme</span><b id="pet-downloads">—</b></div>
+                    </div>
+                    <div class="mod-actions">
+                        <a href="https://www.curseforge.com/minecraft/mc-mods/pet-stats-by-mcmodde" target="_blank" rel="noopener" class="horse-btn">⬇ CurseForge'dan İndir</a>
+                    </div>
+                    <div class="hud-footer">
+                        <span class="hud-badge">Yapımcı: McModder</span>
+                    </div>
+                </div>
+
+                <div class="hud-card horse-card">
+                    <h3>🎯 Oyunda Nasıl Görünür?</h3>
+                    <div class="horse-preview" aria-label="Oyun içi panel örneği">
+                        <div class="hp-title">🐺 Kurt</div>
+                        <div class="hp-row"><span>❤ Can</span><b class="hp-good">20.00 kalp</b></div>
+                        <div class="hp-row"><span>👤 Sahip</span><b>Sen</b></div>
+                        <div class="hp-row"><span>🛡 Zırh</span><b class="hp-good">52/64 (%81)</b></div>
+                    </div>
+                    <ul class="horse-features">
+                        <li><b>16 blok menzil:</b> bakman yeter, duvar arkasındakileri göstermez.</li>
+                        <li><b>Türe özel bilgi:</b> kurdun tasma rengi ve zırhı, kedinin cinsi, papağanın rengi.</li>
+                        <li><b>Her sunucuda çalışır:</b> sunucuya kurulum gerekmez. Fabric API gerekir.</li>
+                    </ul>
                 </div>
             </div>
         </div>
@@ -1942,6 +1987,20 @@
                     setText('mod-release-type', d.releaseType);
                     document.getElementById('mod-changelog-card').style.display = '';
                 }
+            } catch (err) { /* API'ye ulaşılamazsa sabit bilgiler kalır */ }
+        }
+
+        // Horse Stats ve Pet Stats kartları: sürüm, tarih ve indirme sayısı (aynı API'den)
+        async function fetchSmallModInfo(apiName, prefix) {
+            if (!MOD_API_URL) return;
+            try {
+                const res = await fetch(MOD_API_URL.replace(/[^/]+$/, apiName));
+                const d = await res.json();
+                if (!res.ok || d.error) throw new Error(d.error || res.status);
+                const setText = (id, val) => { const el = document.getElementById(id); if (el && val) el.textContent = val; };
+                setText(`${prefix}-version`, d.version);
+                if (d.fileDate) setText(`${prefix}-date`, new Date(d.fileDate).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }));
+                if (d.totalDownloads != null) setText(`${prefix}-downloads`, new Intl.NumberFormat('tr-TR').format(d.totalDownloads));
             } catch (err) { /* API'ye ulaşılamazsa sabit bilgiler kalır */ }
         }
 
@@ -3236,6 +3295,8 @@
             playlistsReady.then(refreshContinueBanner);
             fetchLatestVideo();
             fetchModInfo();
+            fetchSmallModInfo('horsestats', 'horse');
+            fetchSmallModInfo('petstats', 'pet');
             fetchSiteUpdates();
             if (readHash().video) openVideoFromHash();
             window.addEventListener('hashchange', openVideoFromHash);
