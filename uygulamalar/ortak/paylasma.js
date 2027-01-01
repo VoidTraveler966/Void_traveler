@@ -56,7 +56,7 @@
      --------------------------------------------------------- */
   var h = depo.hesap;
   var u = null;                 /* bagla() ile gelen uygulama */
-  var liste = new Map();        /* id -> { kod, degisme, sayi } */
+  var liste = new Map();        /* id -> { kod, degisme, sayi, herkes } */
   var kapanacak = new Set();    /* kapatılması sunucuya daha söylenemeyenler */
   var uzaklar = new Map();      /* formId -> linkten gelen cevaplar (bu sayfa açıkken) */
   var yuklendi = false, yukleniyor = null, sonYukleme = 0, hesapVardi = false;
@@ -68,6 +68,10 @@
     "dolu": "Bu form alabileceği en çok cevaba ulaştı.",
     "form-degisti": "Form siz doldururken değişti. Yazdıklarınızı kopyalayıp sayfayı yenileyin.",
     "cok-paylasim": "En çok 100 paylaşım yapılabilir. Eski birkaç linki kapatıp yeniden deneyin.",
+    "kufur": "Küfür içeren yazı herkese yayınlanmaz.",
+    "bos": "Başlığı ya da metni boş yazı herkese yayınlanmaz.",
+    "susturma": "Void's Mail'de susturulmuş durumdasınız, süre bitene kadar herkese yazı yayınlayamazsınız.",
+    "yasak": "Site yöneticisi bunu kaldırdı, yeniden paylaşılamaz.",
     "giris-yok": "Önce Void's Mail ile girin.",
     "invalid_token": "Girişinizin süresi doldu. Void's Mail ile yeniden girin.",
     "invalid_request": "Bu kayıt paylaşılamıyor: çok uzun ya da bozuk olabilir."
@@ -87,10 +91,11 @@
   }
   function haber() { if (u.degisince) u.degisince(); }
 
-  async function gonder(kayit, yalnizAcik) {
-    var c = await h.istek(yol(kayit.id, yalnizAcik ? "?guncelle=1" : ""), govdeli("PUT", u.paket(kayit)));
+  /* herkes: true ortak sayfaya koyar, false oradan kaldırır, verilmezse değişmez */
+  async function gonder(kayit, yalnizAcik, herkes) {
+    var c = await h.istek(yol(kayit.id, yalnizAcik ? "?guncelle=1" : herkes === undefined ? "" : "?herkes=" + (herkes ? 1 : 0)), govdeli("PUT", u.paket(kayit)));
     var eski = liste.get(kayit.id);
-    liste.set(kayit.id, { kod: c.kod, degisme: kayit.degisme, sayi: eski ? eski.sayi : 0 });
+    liste.set(kayit.id, { kod: c.kod, degisme: kayit.degisme, sayi: eski ? eski.sayi : 0, herkes: c.herkes === true });
     await sakla();
     return c.kod;
   }
@@ -111,7 +116,7 @@
     if (!h.kisi()) return false;
     var once = JSON.stringify(Array.from(liste).sort());
     liste = new Map(gelen.filter(function (x) { return kimlikGecerli(x.yerel) && !kapanacak.has(x.yerel); })
-      .map(function (x) { return [x.yerel, { kod: x.kod, degisme: x.degisme, sayi: x.cevap }]; }));
+      .map(function (x) { return [x.yerel, { kod: x.kod, degisme: x.degisme, sayi: x.cevap, herkes: x.herkes === true }]; }));
     yuklendi = true;
     await sakla();
     if (once !== JSON.stringify(Array.from(liste).sort())) haber();
@@ -138,7 +143,17 @@
     });
   };
 
+  P.girildiMi = function () { return !!h.kisi(); };
+  P.girisAcikMi = function () { return h.acik; };
+  P.kisiAdi = function () { return h.kisi() ? h.kisi().ad : ""; };
   P.paylasiliMi = function (id) { return liste.has(id); };
+  P.herkeseAcikMi = function (id) { return !!(liste.get(id) || {}).herkes; };
+  /* Ortak sayfaya koyar ya da oradan kaldırır; oldu mu döner */
+  P.herkeseAc = async function (kayit, acilsin) {
+    V.bildir(acilsin ? "Herkese yayınlanıyor… Sunucu uykudaysa bir dakika sürebilir." : "Ortak sayfadan kaldırılıyor…");
+    try { kapanacak.delete(kayit.id); await gonder(kayit, false, acilsin); haber(); return true; }
+    catch (x) { V.hataGoster(cevir(x)); return false; }
+  };
 
   /* Paylaşılan kayıt değişince linktekini de yeniler (art arda yazarken 2 saniyede bir) */
   P.guncelle = function (kayit) {
@@ -151,7 +166,7 @@
       try { await gonder(k, true); }
       catch (x) {
         if (x.kod === "yok") { liste.delete(k.id); sakla(); haber(); } /* başka cihazda kapatılmış */
-        else if (x.durum === 400 || x.durum === 413) V.bildir("Linkteki hali yenilenemedi: kayıt paylaşmak için çok uzun.", { tur: "hata" });
+        else if (x.durum === 400 || x.durum === 403 || x.durum === 413) V.bildir("Başkalarının gördüğü hali yenilenmedi. " + cevir(x).message, { tur: "hata" });
         /* ağ yoksa sonraki açılışta gider */
       }
     }, 2000));
@@ -192,6 +207,14 @@
     try { return await h.acikIstek(encodeURIComponent(kod) + "/cevap", govdeli("POST", { cevaplar: cevaplar })); } catch (x) { throw cevir(x); }
   };
 
+  P.acikYazilar = async function (sayfa) {
+    try { return await h.acikIstek("yazilar?sayfa=" + sayfa); } catch (x) { throw cevir(x); }
+  };
+  async function bildir(kod) {
+    if (!(await V.onayla({ baslik: "Uygunsuz mu?", mesaj: "Site yöneticisi bu sayfaya bakar, gerekirse kaldırır. Kim bildirdiği kaydedilmez.", evet: "Bildir" }))) return;
+    try { await h.acikIstek(encodeURIComponent(kod) + "/bildir", { method: "POST" }); V.bildir("Bildirildi, teşekkürler"); } catch (x) { V.hataGoster(cevir(x)); }
+  }
+
   /* Linkle açılan sayfanın ortak çerçevesi. ciz(kap, kayit, paylasan) içeriği koyar */
   P.acikEkran = function (ana, s) {
     var a = s.durum;
@@ -203,7 +226,8 @@
       ana.appendChild(V.el("p", { sinif: "yukleme-yazi", ozn: { role: "status" }, metin: "Açılıyor… Sunucu uykudaysa bir dakika sürebilir." }));
       return;
     } else s.ciz(ana, a.kayit, a.paylasan);
-    ana.appendChild(V.el("p", { sinif: "acik-alt" }, s.ad + " ile yapıldı · ", V.el("a", { href: "#/", metin: s.kendin })));
+    ana.appendChild(V.el("p", { sinif: "acik-alt" }, s.ad + " ile yapıldı · ", V.el("a", { href: "#/", metin: s.kendin }),
+      a.kayit ? [" · ", V.el("button", { sinif: "acik-bildir", type: "button", metin: "Uygunsuz, bildir", on: { click: function () { bildir(a.kod); } } })] : null));
   };
 
   /* ---------------------------------------------------------
@@ -330,10 +354,10 @@
   }
 
   /* Sayfadaki "linkle açık / paylaş" şeridi */
-  P.serit = function (kayit, kapaliMetin, ac) {
+  P.serit = function (kayit, kapaliMetin, ac, ek) {
     var acik = liste.has(kayit.id);
     return V.el("div", { sinif: "yakinda-serit paylasim-serit" }, V.simge(acik ? "baglanti" : "paylas", 18),
-      V.el("span", { metin: acik ? u.metin.acik : kapaliMetin }),
+      V.el("span", { metin: P.herkeseAcikMi(kayit.id) ? u.metin.herkes : acik ? u.metin.acik : kapaliMetin }), ek || null,
       V.el("button", { sinif: "dugme dugme-kucuk", type: "button", metin: acik ? "Linki göster" : "Paylaş", on: { click: ac } }));
   };
 

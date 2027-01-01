@@ -767,3 +767,4 @@ select.arac-secim { min-height: 36px; padding-top: 0; padding-bottom: 0; border-
 .acik-sayfa .ust-sag { margin-left: auto; }
 .acik-sayfa .marka .marka-ad { display: inline; }
 .simge-daireOnay path { stroke: var(--yuzey); } /* onay işareti dolu dairenin içinde görünsün */
+.acik-bildir { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
