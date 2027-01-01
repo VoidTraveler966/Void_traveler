@@ -540,7 +540,7 @@
             .shorts-btn { flex: 1 1 100%; }
         }
 
-        /* ---------- Hesap (Google ile giriş, bulut kaydı) ---------- */
+        /* ---------- Hesap (Gitmail ile giriş, bulut kaydı) ---------- */
         #acct-btn { width: 40px; padding: 0; overflow: hidden; display: none; font-size: 1.05rem; }
         #acct-btn.show { display: block; }
         #acct-btn img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -553,16 +553,19 @@
         .acct-avatar { width: 46px; height: 46px; border-radius: 50%; border: 2px solid var(--primary-color); flex-shrink: 0; object-fit: cover; background: #222; }
         .acct-status { font-family: 'Orbitron', sans-serif; font-size: 0.7rem; color: var(--primary-color); letter-spacing: 1px; }
         .acct-status.err { color: var(--secondary-color); }
-        .google-btn { display: inline-flex; align-items: center; gap: 10px; background: #fff; color: #222; border: none; border-radius: 4px; padding: 0.7rem 1.1rem; font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 1rem; cursor: pointer; white-space: nowrap; transition: box-shadow 0.25s; }
-        .google-btn:hover { box-shadow: 0 0 16px rgba(255, 255, 255, 0.6); }
-        .google-btn svg { width: 18px; height: 18px; }
+        .gitmail-btn { display: inline-flex; align-items: center; gap: 10px; background: #13163c; color: #eef0ff; border: 1px solid #5b67e8; border-radius: 4px; padding: 0.7rem 1.1rem; font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 1rem; cursor: pointer; white-space: nowrap; transition: box-shadow 0.3s; }
+        .gitmail-btn:hover { box-shadow: 0 0 16px rgba(91, 103, 232, 0.8); }
+        .gitmail-btn:disabled { opacity: 0.6; cursor: default; }
+        .gitmail-btn span { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; background: linear-gradient(150deg, #5b67e8, #8b5cf0); color: #fff; }
+        .acct-old { background: none; border: none; padding: 4px 0 0; color: #aaa; font: inherit; font-size: 0.85rem; text-decoration: underline; cursor: pointer; }
+        .acct-old:hover { color: #fff; }
         .acct-out { background: transparent; border: 1px solid rgba(255, 255, 255, 0.35); color: #ccc; border-radius: 4px; padding: 0.5rem 0.9rem; font-family: 'Orbitron', sans-serif; font-size: 0.7rem; cursor: pointer; }
         .acct-out:hover { border-color: #fff; color: #fff; }
         @media (max-width: 600px) {
             #acct-btn { width: 34px; }
             .acct-section { padding: 0.8rem 1rem 0; }
             .acct-box { flex-wrap: wrap; }
-            .acct-box .google-btn { width: 100%; justify-content: center; }
+            .acct-box .gitmail-btn { width: 100%; justify-content: center; }
         }
 
         #notification-toast { position: fixed; bottom: 20px; right: 20px; background: var(--card-bg); border: 1px solid var(--primary-color); color: #fff; padding: 1rem 1.5rem; border-radius: 8px; box-shadow: 0 0 20px var(--primary-color); font-family: 'Orbitron', sans-serif; display: none; z-index: 3000; }
@@ -1014,8 +1017,10 @@
         // Boş bırakılırsa Oyun Modum kartında sabit bilgiler görünür.
         const MOD_API_URL = 'https://colorodblocks-api.sitecontrol966.workers.dev/coloredblocks';
 
-        // Google ile giriş ve bulut kaydı (Firebase). Firebase konsolundaki "SDK setup and configuration" değerlerini yazın.
-        // null bırakılırsa giriş düğmesi görünmez, ilerleme sadece tarayıcıda tutulur.
+        // Gitmail ile giriş ve ilerleme kaydı. Boş bırakılırsa giriş düğmesi görünmez, ilerleme sadece tarayıcıda tutulur.
+        const GITMAIL_ISTEMCI = 'void-traveler';
+
+        // Eski Google girişi (Firebase). Yalnızca eski kayıtları almak için duruyor; null yapılırsa o bağlantı kaybolur.
         const FIREBASE_CONFIG = {
             apiKey: 'AIzaSyAl4LEMYHHomxtZInNtjii6x2uwF-wE2jA',
             authDomain: 'void-traveler-8c2f0.firebaseapp.com',
@@ -3112,21 +3117,17 @@
             };
         })();
 
-        // ================= Hesap: Google ile giriş + bulut kaydı =================
+        // ================= Hesap: Gitmail ile giriş + bulut kaydı =================
         const SYNC_KEYS = ['vt_ach', 'vt_game', 'vt_favs', 'vt_watched', 'vt_stats', 'vt_theme'];
-        let fb = null, fbUser = null, syncTimer = null, lastSync = null, syncState = 'idle', applyingRemote = false;
+        let oturum = store.get('vt_gitmail', null); // { anahtar, ad, resim }
+        let syncTimer = null, lastSync = null, syncState = 'idle', applyingRemote = false;
+        let kayitSurumu = null, sonAlma = 0, esitleniyor = false; // buluttaki kayıt okunmadan üstüne yazılmaz
 
         // store.set her çağrıldığında, giriş yapılmışsa buluta da yaz (2,5 sn bekleyerek toplu)
         const _storeSet = store.set;
         store.set = (key, val) => { _storeSet(key, val); if (SYNC_KEYS.includes(key)) scheduleSync(); };
 
-        async function loadFirebase() {
-            if (fb) return fb;
-            const m = await import('./firebase-sync.js');
-            const app = m.initializeApp(FIREBASE_CONFIG);
-            fb = { m, auth: m.getAuth(app), db: m.getFirestore(app) };
-            return fb;
-        }
+        const gitmail = () => import('./gitmail-gir.js');
 
         function localProgress() {
             return {
@@ -3148,7 +3149,7 @@
             const favs = [...(a.favs || []), ...(b.favs || [])].filter(f => f && f.id && !favIds.has(f.id) && favIds.add(f.id)).slice(0, 300);
             return {
                 ach,
-                game: { best: Math.max(a.game?.best || 0, b.game?.best || 0), runs: Math.max(a.game?.runs || 0, b.game?.runs || 0) },
+                game: { best: Math.max(a.game?.best || 0, b.game?.best || 0), runs: Math.max(a.game?.runs || 0, b.game?.runs || 0), checkpoint: Math.max(a.game?.checkpoint || 1, b.game?.checkpoint || 1) },
                 favs,
                 watched: uniq([...(b.watched || []), ...(a.watched || [])]).slice(-1000),
                 stats: {
@@ -3178,96 +3179,133 @@
             if (visitStats.days.length >= 3) unlockAchievement('sadik-yolcu');
         }
 
-        async function pullAndMerge() {
-            if (!fbUser) return;
-            syncState = 'busy'; renderAccount();
-            try {
-                const { m, db } = fb;
-                const ref = m.doc(db, 'progress', fbUser.uid);
-                const snap = await m.getDoc(ref);
-                let remote = null;
-                if (snap.exists()) { try { remote = JSON.parse(snap.data().data || 'null'); } catch (e) {} }
-                const merged = remote ? mergeProgress(localProgress(), remote) : localProgress();
-                if (remote) applyProgress(merged);
-                await m.setDoc(ref, { data: JSON.stringify(merged), v: 1, updatedAt: m.serverTimestamp() });
-                lastSync = new Date(); syncState = 'ok';
-            } catch (e) { syncState = 'err'; }
+        function oturumBitti() {
+            oturum = null; _storeSet('vt_gitmail', null);
+            clearTimeout(syncTimer); syncTimer = null;
+            kayitSurumu = null; lastSync = null; syncState = 'idle';
             renderAccount();
         }
 
+        async function pullAndMerge() {
+            if (!oturum || esitleniyor) return;
+            const o = oturum;
+            esitleniyor = true; sonAlma = Date.now();
+            syncState = 'busy'; renderAccount();
+            try {
+                const g = await gitmail();
+                const { veri: remote, surum } = await g.kayitOku(o.anahtar);
+                if (oturum !== o) return;
+                const merged = remote ? mergeProgress(localProgress(), remote) : localProgress();
+                if (remote) applyProgress(merged);
+                kayitSurumu = (await g.kayitYaz(o.anahtar, merged, surum)).surum;
+                lastSync = new Date(); syncState = 'ok';
+            } catch (e) { syncHatasi(e, o); }
+            finally { esitleniyor = false; }
+            renderAccount();
+        }
+
+        function syncHatasi(e, o) {
+            if (oturum !== o) return;
+            if (e.durum === 401) { oturumBitti(); showToast('Gitmail girişinin süresi doldu. İlerlemen bu cihazda duruyor, tekrar girebilirsin.'); }
+            else if (e.durum === 409) { kayitSurumu = null; syncTimer = setTimeout(pushProgress, 500); } // başka cihaz yazmış: oku, birleştir, yaz
+            else syncState = 'err';
+        }
+
         function scheduleSync() {
-            if (!fbUser || applyingRemote) return;
+            if (!oturum || applyingRemote) return;
             clearTimeout(syncTimer);
             syncTimer = setTimeout(pushProgress, 2500);
         }
 
         async function pushProgress() {
-            syncTimer = null;
-            if (!fbUser || !fb) return;
+            clearTimeout(syncTimer); syncTimer = null;
+            if (!oturum) return;
+            if (esitleniyor) return scheduleSync();
+            if (kayitSurumu === null) return pullAndMerge();
+            const o = oturum;
+            esitleniyor = true;
             try {
-                const { m, db } = fb;
-                await m.setDoc(m.doc(db, 'progress', fbUser.uid), { data: JSON.stringify(localProgress()), v: 1, updatedAt: m.serverTimestamp() });
-                lastSync = new Date(); syncState = 'ok';
-            } catch (e) { syncState = 'err'; }
+                const { surum } = await (await gitmail()).kayitYaz(o.anahtar, localProgress(), kayitSurumu);
+                if (oturum === o) { kayitSurumu = surum; lastSync = new Date(); syncState = 'ok'; }
+            } catch (e) { syncHatasi(e, o); }
+            finally { esitleniyor = false; }
             renderAccount();
         }
-
-        const GOOGLE_G = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.8 6.1C12.3 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.2z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.8-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.7-4.1-13.6-9.9l-7.8 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
 
         function renderAccount() {
             const box = document.getElementById('acct-section');
             const btn = document.getElementById('acct-btn');
-            if (!FIREBASE_CONFIG) return;
+            if (!GITMAIL_ISTEMCI) return;
             box.classList.add('show'); btn.classList.add('show');
-            if (!fbUser) {
+            if (!oturum) {
                 btn.innerHTML = '☁️';
-                box.innerHTML = `<div class="acct-box"><div class="grow"><b>☁️ İLERLEMENİ KAYDET</b><p>Google ile giriş yap; başarımların, oyun rekorun ve favorilerin her cihazda seninle olsun. Sadece site ilerlemen saklanır.</p></div><button class="google-btn" onclick="signInWithGoogle()">${GOOGLE_G} Google ile giriş yap</button></div>`;
+                box.innerHTML = `<div class="acct-box"><div class="grow"><b>☁️ İLERLEMENİ KAYDET</b><p>Gitmail ile gir; başarımların, oyun rekorun ve favorilerin her cihazda seninle olsun. Gitmail'e şimdilik davetle girilir. Girmezsen ilerlemen bu cihazda durur.</p></div><button class="gitmail-btn" onclick="signInWithGitmail(this)"><span>G</span> Gitmail ile gir</button></div>`;
                 return;
             }
-            const photo = fbUser.photoURL ? sanitizeHTML(fbUser.photoURL) : '';
+            const photo = oturum.resim ? sanitizeHTML(oturum.resim) : '';
             btn.innerHTML = photo ? `<img src="${photo}" alt="" referrerpolicy="no-referrer">` : '👤';
-            const status = syncState === 'busy' ? '⟳ EŞİTLENİYOR...' : syncState === 'err' ? '⚠ EŞİTLENEMEDİ, TEKRAR DENENECEK' : lastSync ? `☁️ BULUTA KAYDEDİLDİ · ${lastSync.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}` : '☁️ BAĞLANDI';
-            box.innerHTML = `<div class="acct-box">${photo ? `<img class="acct-avatar" src="${photo}" alt="" referrerpolicy="no-referrer">` : ''}<div class="grow"><b>${sanitizeHTML(fbUser.displayName || 'Uzay Yolcusu')}</b><p class="acct-status${syncState === 'err' ? ' err' : ''}">${status}</p></div><button class="acct-out" onclick="signOutUser()">ÇIKIŞ</button></div>`;
+            const status = syncState === 'busy' ? '⟳ EŞİTLENİYOR...' : syncState === 'err' ? '⚠ EŞİTLENEMEDİ, TEKRAR DENENECEK' : lastSync ? `☁️ GITMAIL'E KAYDEDİLDİ · ${lastSync.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}` : '☁️ BAĞLANDI';
+            const eski = FIREBASE_CONFIG && !store.get('vt_google_alindi', false) ? '<button class="acct-old" onclick="eskiKaydiAl(this)">Eski Google kaydımı getir</button>' : '';
+            box.innerHTML = `<div class="acct-box">${photo ? `<img class="acct-avatar" src="${photo}" alt="" referrerpolicy="no-referrer">` : ''}<div class="grow"><b>${sanitizeHTML(oturum.ad || 'Uzay Yolcusu')}</b><p class="acct-status${syncState === 'err' ? ' err' : ''}">${status}</p>${eski}</div><button class="acct-out" onclick="signOutUser()">ÇIKIŞ</button></div>`;
         }
 
-        async function signInWithGoogle() {
+        async function signInWithGitmail(d) {
+            d.disabled = true;
             try {
-                const { m, auth } = await loadFirebase();
-                const provider = new m.GoogleAuthProvider();
-                provider.setCustomParameters({ prompt: 'select_account' });
-                try { await m.signInWithPopup(auth, provider); }
-                catch (e) {
-                    if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-environment') await m.signInWithRedirect(auth, provider);
-                    else if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') showToast('Giriş yapılamadı. Lütfen tekrar dene.');
-                }
+                showToast('Gitmail açılıyor. Uykudaysa 1 dakika sürebilir.');
+                await (await gitmail()).girisBaslat({ istemci: GITMAIL_ISTEMCI, donus: location.hostname.endsWith('.github.io') ? document.querySelector('link[rel=canonical]').href : new URL('./', location.href).href });
             } catch (e) { showToast('Giriş servisine ulaşılamadı.'); }
+            finally { d.disabled = false; }
         }
 
         async function signOutUser() {
-            if (!fb) return;
-            if (syncTimer) { clearTimeout(syncTimer); await pushProgress(); }
-            await fb.m.signOut(fb.auth);
+            if (!oturum) return;
+            const { anahtar } = oturum;
+            if (syncTimer) await pushProgress();
+            oturumBitti();
             showToast('Çıkış yapıldı. İlerlemen bu cihazda da duruyor.');
+            gitmail().then(g => g.cikis(anahtar)).catch(() => {});
+        }
+
+        // Eski Google (Firebase) kaydını okur ve buradakiyle birleştirir; eski kayıt silinmez
+        async function eskiKaydiAl(d) {
+            d.disabled = true;
+            try {
+                const m = await import('./firebase-sync.js');
+                const app = m.initializeApp(FIREBASE_CONFIG), auth = m.getAuth(app);
+                const { user } = await m.signInWithPopup(auth, new m.GoogleAuthProvider());
+                const snap = await m.getDoc(m.doc(m.getFirestore(app), 'progress', user.uid));
+                const eski = snap.exists() ? JSON.parse(snap.data().data || 'null') : null;
+                if (eski) { applyProgress(mergeProgress(localProgress(), eski)); await pushProgress(); }
+                store.set('vt_google_alindi', true);
+                await m.signOut(auth);
+                showToast(eski ? 'Eski kaydın geldi.' : 'Bu Google hesabında eski kayıt yok.');
+            } catch (e) {
+                if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request')
+                    showToast(e.code === 'auth/popup-blocked' ? 'Tarayıcın pencereyi engelledi, izin verip tekrar dene.' : 'Eski kayıt şu an alınamadı. Kaydın silinmedi.');
+            }
+            renderAccount();
         }
 
         function initAccount() {
-            if (!FIREBASE_CONFIG) return;
+            if (!GITMAIL_ISTEMCI) return;
             renderAccount();
-            const go = () => loadFirebase().then(({ m, auth }) => {
-                m.getRedirectResult(auth).catch(() => {});
-                m.onAuthStateChanged(auth, u => {
-                    const was = fbUser?.uid;
-                    fbUser = u; lastSync = null; syncState = 'idle';
-                    renderAccount();
-                    if (u && u.uid !== was) { pullAndMerge(); trackEvent('hesap/giris', 'Google ile giriş'); }
-                });
-            }).catch(() => {});
-            ('requestIdleCallback' in window) ? requestIdleCallback(go, { timeout: 3000 }) : setTimeout(go, 1500);
-            // Sekmeye geri dönünce başka cihazdaki değişiklikleri al; ayrılırken bekleyen kaydı gönder
+            const donus = new URLSearchParams(location.search);
+            if (donus.has('state') && (donus.has('code') || donus.has('error'))) {
+                gitmail().then(g => g.giristenDon({ istemci: GITMAIL_ISTEMCI })).then(s => {
+                    if (!s) return;
+                    oturum = { anahtar: s.anahtar, ad: s.kisi.name, resim: s.kisi.picture };
+                    _storeSet('vt_gitmail', oturum);
+                    showToast('Hoş geldin ' + s.kisi.name + '!');
+                    trackEvent('hesap/giris', 'Gitmail ile giriş');
+                    return pullAndMerge();
+                }).catch(() => showToast('Giriş yapılamadı. Lütfen tekrar dene.'));
+            } else if (oturum) ('requestIdleCallback' in window) ? requestIdleCallback(pullAndMerge, { timeout: 3000 }) : setTimeout(pullAndMerge, 1500);
+            // Sekmeye geri dönünce başka cihazdaki değişiklikleri al (en çok 10 dakikada bir); ayrılırken bekleyen kaydı gönder
             document.addEventListener('visibilitychange', () => {
-                if (!fbUser) return;
-                if (document.hidden) { if (syncTimer) { clearTimeout(syncTimer); pushProgress(); } }
-                else pullAndMerge();
+                if (!oturum) return;
+                if (document.hidden) { if (syncTimer) pushProgress(); }
+                else if (syncState === 'err' || Date.now() - sonAlma > 600000) pullAndMerge();
             });
         }
 
