@@ -540,7 +540,7 @@
             .shorts-btn { flex: 1 1 100%; }
         }
 
-        /* ---------- Hesap (Gitmail ile giriş, bulut kaydı) ---------- */
+        /* ---------- Hesap (Void's Mail ile giriş, bulut kaydı) ---------- */
         #acct-btn { width: 40px; padding: 0; overflow: hidden; display: none; font-size: 1.05rem; }
         #acct-btn.show { display: block; }
         #acct-btn img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -1017,7 +1017,7 @@
         // Boş bırakılırsa Oyun Modum kartında sabit bilgiler görünür.
         const MOD_API_URL = 'https://colorodblocks-api.sitecontrol966.workers.dev/coloredblocks';
 
-        // Gitmail ile giriş ve ilerleme kaydı. Boş bırakılırsa giriş düğmesi görünmez, ilerleme sadece tarayıcıda tutulur.
+        // Void's Mail ile giriş ve ilerleme kaydı. Boş bırakılırsa giriş düğmesi görünmez, ilerleme sadece tarayıcıda tutulur.
         const GITMAIL_ISTEMCI = 'void-traveler';
 
         // Eski Google girişi (Firebase). Yalnızca eski kayıtları almak için duruyor; null yapılırsa o bağlantı kaybolur.
@@ -3117,7 +3117,7 @@
             };
         })();
 
-        // ================= Hesap: Gitmail ile giriş + bulut kaydı =================
+        // ================= Hesap: Void's Mail ile giriş + bulut kaydı =================
         const SYNC_KEYS = ['vt_ach', 'vt_game', 'vt_favs', 'vt_watched', 'vt_stats', 'vt_theme'];
         let oturum = store.get('vt_gitmail', null); // { anahtar, ad, resim }
         let syncTimer = null, lastSync = null, syncState = 'idle', applyingRemote = false;
@@ -3206,7 +3206,7 @@
 
         function syncHatasi(e, o) {
             if (oturum !== o) return;
-            if (e.durum === 401) { oturumBitti(); showToast('Gitmail girişinin süresi doldu. İlerlemen bu cihazda duruyor, tekrar girebilirsin.'); }
+            if (e.durum === 401) { oturumBitti(); showToast('Void\'s Mail girişinin süresi doldu. İlerlemen bu cihazda duruyor, tekrar girebilirsin.'); }
             else if (e.durum === 409) { kayitSurumu = null; syncTimer = setTimeout(pushProgress, 500); } // başka cihaz yazmış: oku, birleştir, yaz
             else syncState = 'err';
         }
@@ -3239,12 +3239,12 @@
             box.classList.add('show'); btn.classList.add('show');
             if (!oturum) {
                 btn.innerHTML = '☁️';
-                box.innerHTML = `<div class="acct-box"><div class="grow"><b>☁️ İLERLEMENİ KAYDET</b><p>Gitmail ile gir; başarımların, oyun rekorun ve favorilerin her cihazda seninle olsun. Gitmail'e şimdilik davetle girilir. Girmezsen ilerlemen bu cihazda durur.</p></div><button class="gitmail-btn" onclick="signInWithGitmail(this)"><span>G</span> Gitmail ile gir</button></div>`;
+                box.innerHTML = `<div class="acct-box"><div class="grow"><b>☁️ İLERLEMENİ KAYDET</b><p>Void's Mail ile gir; başarımların, oyun rekorun ve favorilerin her cihazda seninle olsun. Void's Mail'e şimdilik davetle girilir. Girmezsen ilerlemen bu cihazda durur.</p></div><button class="gitmail-btn" onclick="signInWithGitmail(this)"><span>V</span> Void's Mail ile gir</button></div>`;
                 return;
             }
             const photo = oturum.resim ? sanitizeHTML(oturum.resim) : '';
             btn.innerHTML = photo ? `<img src="${photo}" alt="" referrerpolicy="no-referrer">` : '👤';
-            const status = syncState === 'busy' ? '⟳ EŞİTLENİYOR...' : syncState === 'err' ? '⚠ EŞİTLENEMEDİ, TEKRAR DENENECEK' : lastSync ? `☁️ GITMAIL'E KAYDEDİLDİ · ${lastSync.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}` : '☁️ BAĞLANDI';
+            const status = syncState === 'busy' ? '⟳ EŞİTLENİYOR...' : syncState === 'err' ? '⚠ EŞİTLENEMEDİ, TEKRAR DENENECEK' : lastSync ? `☁️ VOID'S MAIL'E KAYDEDİLDİ · ${lastSync.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}` : '☁️ BAĞLANDI';
             const eski = FIREBASE_CONFIG && !store.get('vt_google_alindi', false) ? '<button class="acct-old" onclick="eskiKaydiAl(this)">Eski Google kaydımı getir</button>' : '';
             box.innerHTML = `<div class="acct-box">${photo ? `<img class="acct-avatar" src="${photo}" alt="" referrerpolicy="no-referrer">` : ''}<div class="grow"><b>${sanitizeHTML(oturum.ad || 'Uzay Yolcusu')}</b><p class="acct-status${syncState === 'err' ? ' err' : ''}">${status}</p>${eski}</div><button class="acct-out" onclick="signOutUser()">ÇIKIŞ</button></div>`;
         }
@@ -3252,7 +3252,7 @@
         async function signInWithGitmail(d) {
             d.disabled = true;
             try {
-                showToast('Gitmail açılıyor. Uykudaysa 1 dakika sürebilir.');
+                showToast('Void\'s Mail açılıyor. Uykudaysa 1 dakika sürebilir.');
                 await (await gitmail()).girisBaslat({ istemci: GITMAIL_ISTEMCI, donus: location.hostname.endsWith('.github.io') ? document.querySelector('link[rel=canonical]').href : new URL('./', location.href).href });
             } catch (e) { showToast('Giriş servisine ulaşılamadı.'); }
             finally { d.disabled = false; }
@@ -3297,7 +3297,7 @@
                     oturum = { anahtar: s.anahtar, ad: s.kisi.name, resim: s.kisi.picture };
                     _storeSet('vt_gitmail', oturum);
                     showToast('Hoş geldin ' + s.kisi.name + '!');
-                    trackEvent('hesap/giris', 'Gitmail ile giriş');
+                    trackEvent('hesap/giris', 'Void\'s Mail ile giriş');
                     return pullAndMerge();
                 }).catch(() => showToast('Giriş yapılamadı. Lütfen tekrar dene.'));
             } else if (oturum) ('requestIdleCallback' in window) ? requestIdleCallback(pullAndMerge, { timeout: 3000 }) : setTimeout(pullAndMerge, 1500);
