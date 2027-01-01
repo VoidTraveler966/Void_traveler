@@ -128,10 +128,11 @@
   var betik = document.currentScript;
   var UYGULAMA = (betik && betik.dataset.uygulama) || "";
   var ISTEMCI = (betik && betik.dataset.istemci) || "";
-  var GIR = betik ? new URL("../../gitmail-gir.js", betik.src).href : "";
+  var GIR = betik ? new URL("../../gitmail-gir.js?v=2", betik.src).href : "";
   var KISISEL = UYGULAMA + ":";
   var DAMGA = "voids-damga:" + UYGULAMA;   /* { k: {anahtar: yazma zamanı}, s: {anahtar: silme zamanı} } */
   var OTURUM = "voids-hesap:" + UYGULAMA;  /* { anahtar, no, ad, resim } */
+  var DONUS = "voids-donus:" + UYGULAMA;   /* girişe giderken açık olan ekran (#...) */
   var SON_HESAP = "voids-son-hesap:" + UYGULAMA;
   var EN_COK = 200000;                     /* Void's Mail'in kişi başı sınırı (bayt) */
   var SILINEN_OMRU = 180 * 86400000;
@@ -295,8 +296,24 @@
     gir: async function () {
       var asil = document.querySelector("link[rel=canonical]");
       var donus = location.hostname.endsWith(".github.io") && asil ? asil.href : new URL("./", location.href).href;
-      await (await gir()).girisBaslat({ istemci: ISTEMCI, donus: donus });
+      var g = await gir();
+      try { sessionStorage.setItem(DONUS, location.hash); } catch (e) { /* ana ekrana döner */ }
+      await g.girisBaslat({ istemci: ISTEMCI, donus: donus });
     },
+
+    /* Sunucuya hesap adına istek (paylasma.js kullanır). Hatada .durum ve .kod olur */
+    istek: async function (yol, ek) {
+      var o = oturum;
+      if (!o) throw Object.assign(new Error("Giriş yok"), { kod: "giris-yok" });
+      try {
+        return await (await gir()).sor(yol, o.anahtar, ek);
+      } catch (h) {
+        if (h.durum === 401 && oturum === o) { oturumuBitir(); olay("void-hesap-bitti"); }
+        throw h;
+      }
+    },
+    /* Girişsiz istek: linkle açılan sayfalar */
+    acikIstek: async function (yol, ek) { return (await gir()).sor("acik/" + yol, null, ek); },
 
     /* Sayfa açılınca bir kez. farkliHesap(ad): cihazdaki kayıtlar başka hesaptan kalmaysa sorar.
        Dönen: yeni giren kişi ya da null */
@@ -306,6 +323,11 @@
       if (q.has("state") && (q.has("code") || q.has("error"))) {
         var g = await gir();
         var s = await g.giristenDon({ istemci: ISTEMCI });
+        try {
+          var ekran = sessionStorage.getItem(DONUS);
+          sessionStorage.removeItem(DONUS);
+          if (ekran && !location.hash) location.hash = ekran;
+        } catch (e) { /* önemsiz */ }
         if (s) {
           var son = saklayici.getItem(SON_HESAP);
           if (son && son !== String(s.kisi.sub) && anahtarlar().length && !(await farkliHesap(s.kisi.name))) {

@@ -9,8 +9,8 @@
      formlar:ayarlar                   sıralama tercihi
      ortak:tema                        koyu/açık tema
 
-   Paylaşma: V.paylasma.paylas(), cevapGonder(), cevaplariGetir()
-   ortak/paylasma.js içinde. Şimdilik her şey bu cihazda çalışır.
+   Linkle paylaşma ortak/paylasma.js içinde. Linki açan kişi #/f/<kod>
+   adresinde girişsiz doldurur; cevaplar sunucudan gelir.
 
    Ekranlar adres çubuğundaki # ile değişir (geri tuşu çalışır):
      #/                      form listesi
@@ -95,9 +95,10 @@
     return null;
   }
 
-  /* ekran: liste | duzenle | doldur | yok */
+  /* ekran: liste | duzenle | doldur | acik (linkle açılan başkasının formu) | yok */
   var durum = { ekran: "liste", bolum: "tumu", arama: "", formId: null, sekme: "sorular", sonucGorunum: "ozet", cevapSira: 0 };
   var taslak = null; /* düzenlenen form: { form, kaydedildi, gosterge, yedekSecenek } */
+  var acik = null;   /* linkle açılan form: { kod, kayit, paylasan, hata } */
   var d = {};
 
   /* =========================================================
@@ -147,6 +148,7 @@
     var p = location.hash.replace(/^#\/?/, "").split("/").map(function (x) { try { return decodeURIComponent(x); } catch (e) { return ""; } });
     if (p[0] === "form" && kimlikMi(p[1])) return { ekran: "duzenle", id: p[1], sekme: ["sorular", "onizleme", "cevaplar"].indexOf(p[2]) >= 0 ? p[2] : "sorular" };
     if (p[0] === "doldur" && kimlikMi(p[1])) return { ekran: "doldur", id: p[1] };
+    if (p[0] === "f" && kimlikMi(p[1])) return { ekran: "acik", id: p[1] };
     return { ekran: "liste" };
   }
 
@@ -179,6 +181,9 @@
       durum.sekme = r.sekme;
     }
     if (r.ekran === "doldur" && !formlar.al(r.id)) durum.ekran = "yok";
+    document.body.classList.toggle("acik-sayfa", r.ekran === "acik");
+    if (r.ekran !== "acik") acik = null;
+    else if (!acik || acik.kod !== r.id) acikYukle(r.id);
     ciz();
     window.scrollTo(0, 0);
     /* Çizim bir alana odaklandıysa (ör. yeni formun başlığı) orada kalsın */
@@ -199,6 +204,7 @@
       await formlar.kaydet(kayit);
       t.form.degisme = kayit.degisme;
       t.kaydedildi = true;
+      P.guncelle(kayit);
       if (t.gosterge) t.gosterge.kaydedildi();
     } catch (h) {
       if (t.gosterge) t.gosterge.hata("Kaydedilemedi");
@@ -236,6 +242,7 @@
     d.yuzen.setAttribute("aria-label", durum.ekran === "duzenle" ? "Soru ekle" : "Yeni form");
     d.yuzen.title = durum.ekran === "duzenle" ? "Soru ekle (N)" : "Yeni form (N)";
     var ana = V.temizle(d.ana);
+    if (durum.ekran === "acik") { acikCiz(ana); return; }
     V.kalicilikUyarisi(ana);
     if (durum.ekran === "duzenle") duzenlemeCiz(ana, secenek || {});
     else if (durum.ekran === "doldur") doldurmaEkrani(ana);
@@ -312,6 +319,7 @@
         el("span", { metin: f.sorular.length + " soru" }),
         el("span", { metin: sayiYaz(n) + " cevap" }),
         el("span", { metin: V.tarihYaz(f.degisme) }),
+        P.paylasiliMi(f.id) ? el("span", { metin: "Linkle açık" }) : null,
         el("span", { sinif: "rozet" + (f.acik ? " basari" : ""), metin: f.acik ? "Cevap topluyor" : "Kapalı" })),
       el("div", { sinif: "form-arac" },
         el("button", { sinif: "dugme dugme-kucuk dugme-hayalet", type: "button", on: { click: function () { git("#/doldur/" + f.id); } } }, V.simge("goz", 18), "Doldur"),
@@ -344,11 +352,8 @@
   }
 
   function paylasPenceresi(f) {
-    return P.pencere("form", f, {
-      aciklama: "Sunucu bağlanınca “" + V.kisalt(formAdi(f), 60) + "” formunu bir bağlantıyla başkalarına gönderip cevap toplayabileceksiniz.",
-      simdilik: "Şimdilik form yalnız sizin cihazınızda doldurulabilir.",
-      yerel: ["Bu cihazda doldur", function () { git("#/doldur/" + f.id); }]
-    });
+    if (!formlar.al(f.id) || !f.sorular.some(function (s) { return s.baslik.trim(); })) { V.bildir("Paylaşmadan önce en az bir soru yazın."); return; }
+    return P.pencere(formlar.al(f.id), formAdi(f));
   }
 
   /* =========================================================
@@ -401,21 +406,24 @@
       komsu = kartlar[i + 1] || kartlar[i - 1];
     }
     var tamam = await V.dene(async function () {
-      cevaplar = await P.cevaplariGetir(id);
-      for (var j = 0; j < cevaplar.length; j++) await P.cevapSil(id, cevaplar[j].id);
+      cevaplar = await P.yerelCevaplar(id); /* linkten gelenler link kapanınca sunucuda silinir */
+      await P.cevaplariSil(id, cevaplar);
       await formlar.sil(id);
       return true;
     }, "Form silinemedi.");
     if (!tamam) return;
+    var paylasiliydi = P.paylasiliMi(id);
+    P.kapat(id);
     await sayilariYenile();
     if (taslak && taslak.form.id === id) { zamanla.iptal(); taslak = null; }
     if (durum.ekran !== "liste") git("#/"); else ciz({ odakId: komsu ? komsu.dataset.id : null });
     V.bildir("Form silindi", {
       geriAl: async function () {
         await formlar.geriYaz(yedekF);
-        for (var j = 0; j < cevaplar.length; j++) await P.cevapGeriYaz(cevaplar[j]);
+        await P.cevaplariGeriYaz(id, cevaplar);
         await sayilariYenile();
         if (durum.ekran === "liste") ciz({ odakId: id }); else ciz();
+        if (paylasiliydi) P.yenidenAc(yedekF);
       }
     });
   }
@@ -806,12 +814,33 @@
       el("span", { sinif: "bosluk" }),
       el("button", { sinif: "dugme dugme-kucuk dugme-hayalet", type: "button", on: { click: function () { git("#/form/" + f.id + "/cevaplar"); } } }, V.simge("grafik", 18), "Sonuçlar"),
       el("button", { sinif: "dugme dugme-kucuk dugme-hayalet", type: "button", on: { click: function () { git("#/form/" + f.id + "/sorular"); } } }, V.simge("kalem", 18), "Düzenle")));
-    kap.appendChild(P.yakindaSeridi("Bu form şimdilik yalnız sizin cihazınızda doldurulabilir. Bağlantıyla başkalarına gönderme yakında."));
+    kap.appendChild(P.serit(f, "Burada formu siz dolduruyorsunuz. Başkaları doldursun diye linkini gönderin.", function () { paylasPenceresi(f); }));
     kap.appendChild(doldurmaFormu(f, { onizleme: false }));
     ana.appendChild(kap);
   }
 
-  /* Bir formun doldurma görünümü. s.onizleme: cevaplar kaydedilmez. */
+  /* Linkle açılan form (başkasının) */
+  function acikYukle(kod) {
+    var a = acik = { kod: kod };
+    P.acikOku(kod).then(function (v) {
+      a.kayit = v.tur === "form" ? formTemizle(v.veri) : null;
+      a.paylasan = V.metinAl(v.paylasan, 60);
+      if (!a.kayit) a.hata = { kod: "yok", message: "Bu link bir form linki değil." };
+    }, function (h) { a.hata = h; }).then(function () { if (acik === a && durum.ekran === "acik") ciz(); });
+  }
+  function acikCiz(ana) {
+    P.acikEkran(ana, {
+      durum: acik, ad: "Void's Forms", kendin: "Kendi formunu yap",
+      yenidenDene: function () { acikYukle(acik.kod); ciz(); },
+      ciz: function (ana, f, paylasan) {
+        document.title = formAdi(f) + " · Void's Forms";
+        ana.appendChild(el("div", { sinif: "doldur-sayfa" }, doldurmaFormu(f, { onizleme: false, kod: acik.kod }),
+          f.acik ? el("p", { sinif: "acik-alt", metin: "Cevaplarınız " + paylasan + " adlı kişiye gider, kim olduğunuz kaydedilmez. Şifre gibi gizli bilgiler yazmayın." }) : null));
+      }
+    });
+  }
+
+  /* Bir formun doldurma görünümü. s.onizleme: cevaplar kaydedilmez. s.kod: linkle açılmış, cevap sunucuya gider */
   function doldurmaFormu(f, s) {
     var kok = el("div", { sinif: "doldur" });
     kok.style.setProperty("--form-renk", "var(--nokta-" + f.renk + ")");
@@ -874,12 +903,13 @@
       if (ilkHata) { ilkHata.odak(); genelHata.textContent = "Gönderilmedi: işaretli soruları düzeltin."; return; }
       if (!Object.keys(cevaplar).length) { genelHata.textContent = "Göndermeden önce en az bir soruyu cevaplayın."; alanlar[0].odak(); return; }
       if (s.onizleme) { tesekkurGoster(kok, f, s, null); return; }
-      var guncel = formlar.al(f.id);
+      var guncel = s.kod ? f : formlar.al(f.id);
       if (!guncel || !guncel.acik) { genelHata.textContent = "Bu form artık cevap kabul etmiyor."; return; }
       gonderiliyor = true; gonder.disabled = true;
-      var sonuc = await V.dene(function () { return P.cevapGonder(f.id, cevaplar); }, "Cevap kaydedilemedi. Yazdıklarınız bu sayfada duruyor.");
+      var sonuc = await V.dene(function () { return s.kod ? P.acikCevapla(s.kod, cevaplar) : P.cevapGonder(f.id, cevaplar); }, "Cevap kaydedilemedi. Yazdıklarınız bu sayfada duruyor.");
       gonderiliyor = false; gonder.disabled = false;
       if (!sonuc) return;
+      if (s.kod) { if (kok.isConnected) tesekkurGoster(kok, f, s, null); return; }
       await sayilariYenile();
       yanMenuCiz();
       tesekkurGoster(kok, f, s, sonuc);
@@ -893,7 +923,7 @@
     V.temizle(kok).appendChild(kapak);
     var kutu = el("div", { sinif: "tesekkur", ozn: { role: "status" } },
       el("div", { sinif: "tesekkur-simge" }, V.simge("daireOnay", 44)),
-      el("h2", { metin: s.onizleme ? "Önizleme: cevap kaydedilmedi" : "Cevabınız kaydedildi" }),
+      el("h2", { metin: s.onizleme ? "Önizleme: cevap kaydedilmedi" : s.kod ? "Cevabınız gönderildi" : "Cevabınız kaydedildi" }),
       el("p", { metin: f.tesekkur.trim() || VARSAYILAN_TESEKKUR }));
     var dugmeler = el("div", { sinif: "doldur-dugmeler" });
     dugmeler.appendChild(el("button", { sinif: "dugme dugme-ana", type: "button", metin: s.onizleme ? "Önizlemeye dön" : "Başka bir cevap gönder", on: { click: function () { ciz(); } } }));
@@ -973,10 +1003,10 @@
      9. Sonuç ekranı
      ========================================================= */
   var sonucYukleme = 0;
-  function sonuclarCiz(kap, f) {
+  function sonuclarCiz(kap, f, bastan) {
     var no = ++sonucYukleme;
-    kap.appendChild(el("p", { sinif: "yukleme-yazi", metin: "Cevaplar yükleniyor…" }));
-    P.cevaplariGetir(f.id).then(function (cevaplar) {
+    kap.appendChild(el("p", { sinif: "yukleme-yazi", metin: P.paylasiliMi(f.id) ? "Cevaplar yükleniyor… Sunucu uykudaysa bir dakika sürebilir." : "Cevaplar yükleniyor…" }));
+    P.cevaplariGetir(f.id, bastan).then(function (cevaplar) {
       if (no !== sonucYukleme || !kap.isConnected) return;
       V.temizle(kap);
       sonucGovdesi(kap, f, cevaplar);
@@ -989,17 +1019,19 @@
 
   function sonucGovdesi(kap, f, cevaplar) {
     var n = cevaplar.length;
-    if (cevapSayilari.get(f.id) !== n) { cevapSayilari.set(f.id, n); var sy = d.ana.querySelector("#sekme-cevaplar .sekme-sayi"); if (sy) sy.textContent = sayiYaz(n); }
+    if (!cevaplar.eksik && cevapSayisi(f.id) !== n) { cevapSayilari.set(f.id, n); var sy = d.ana.querySelector("#sekme-cevaplar .sekme-sayi"); if (sy) sy.textContent = sayiYaz(n); }
     var acikKutu = el("input", { sinif: "kutucuk", type: "checkbox", checked: f.acik });
     acikKutu.addEventListener("change", function () { f.acik = acikKutu.checked; degisti(); yanMenuCiz(); V.bildir(f.acik ? "Form yeniden cevap kabul ediyor" : "Form cevap almayı durdurdu"); });
     var arac = el("div", { sinif: "sonuc-arac" },
       el("label", { sinif: "onay-satiri" }, acikKutu, "Cevap kabul ediliyor"));
+    if (P.paylasiliMi(f.id)) arac.appendChild(el("button", { sinif: "dugme dugme-kucuk", type: "button", on: { click: function () { sonuclarCiz(V.temizle(kap), f, true); } } }, V.simge("geriYukle", 18), "Yenile"));
     if (n) {
       arac.appendChild(el("button", { sinif: "dugme dugme-kucuk", type: "button", on: { click: function () { csvIndir(f, cevaplar); } } }, V.simge("indir", 18), "Tablo indir (CSV)"));
       arac.appendChild(el("button", { sinif: "dugme dugme-kucuk dugme-tehlike", type: "button", on: { click: function () { hepsiniSil(f, cevaplar); } } }, V.simge("cop", 18), "Cevapları sil"));
     }
     kap.appendChild(el("div", { sinif: "sonuc-ust" }, el("h2", { metin: n ? sayiYaz(n) + " cevap" : "Henüz cevap yok" }), arac));
-    kap.appendChild(P.yakindaSeridi("Şimdilik yalnız sizin cihazınızda verilen cevaplar toplanır. Formu başkalarına gönderme yakında."));
+    if (cevaplar.eksik) kap.appendChild(el("div", { sinif: "serit uyari", ozn: { role: "alert" } }, V.simge("uyari", 20), el("span", { metin: "Linkten gelen cevaplar şu an okunamadı. " + cevaplar.eksik })));
+    kap.appendChild(P.serit(f, "Başkaları doldursun diye formun linkini gönderin, cevapları burada toplanır.", function () { paylasPenceresi(f); }));
 
     if (!n) {
       kap.appendChild(V.bosEkran("grafik", "Cevaplar burada görünecek", "Formu doldurun; her cevap burada özetlenir ve tek tek görünür.", ["Formu doldur", doldurmayaGec]));
@@ -1118,20 +1150,20 @@
   }
 
   async function cevapSil(f, cevaplar, c) {
-    if ((await V.dene(function () { return P.cevapSil(f.id, c.id).then(function () { return true; }); }, "Cevap silinemedi.")) === undefined) return;
+    if ((await V.dene(function () { return P.cevaplariSil(f.id, [c]).then(function () { return true; }); }, "Cevap silinemedi.")) === undefined) return;
     await sayilariYenile();
     ciz();
-    V.bildir("Cevap silindi", { geriAl: async function () { await P.cevapGeriYaz(c); await sayilariYenile(); ciz(); } });
+    V.bildir("Cevap silindi", { geriAl: async function () { await P.cevaplariGeriYaz(f.id, [c]); await sayilariYenile(); ciz(); } });
   }
 
   async function hepsiniSil(f, cevaplar) {
     var evet = await V.onayla({ baslik: "Bütün cevaplar silinsin mi?", mesaj: sayiYaz(cevaplar.length) + " cevap silinecek. Form ve soruları kalır. Hemen ardından “Geri al” diyebilirsiniz.", evet: "Cevapları sil", tehlikeli: true });
     if (!evet) return;
     var yedek = cevaplar.slice();
-    var tamam = await V.dene(async function () { for (var i = 0; i < yedek.length; i++) await P.cevapSil(f.id, yedek[i].id); return true; }, "Cevaplar silinemedi.");
+    var tamam = await V.dene(async function () { await P.cevaplariSil(f.id, yedek); return true; }, "Cevaplar silinemedi.");
     await sayilariYenile();
     ciz();
-    if (tamam) V.bildir(sayiYaz(yedek.length) + " cevap silindi", { geriAl: async function () { for (var i = 0; i < yedek.length; i++) await P.cevapGeriYaz(yedek[i]); await sayilariYenile(); ciz(); } });
+    if (tamam) V.bildir(sayiYaz(yedek.length) + " cevap silindi", { geriAl: async function () { await P.cevaplariGeriYaz(f.id, yedek); await sayilariYenile(); ciz(); } });
   }
 
   /* CSV: Excel'de Türkçe harfler doğru görünsün diye BOM ve ; ayırıcı.
@@ -1207,9 +1239,24 @@
     /* Sayfa kapanırken bekleyen kaydı hemen yaz */
     window.addEventListener("pagehide", function () { if (zamanla.bekliyorMu()) zamanla.hemen(); });
     document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden" && zamanla.bekliyorMu()) zamanla.hemen(); });
+    await P.bagla({
+      harf: "f", al: function (id) { return formlar.al(id); }, uygunMu: function () { return true; }, paket: function (f) { return f; },
+      degisince: async function () {
+        await sayilariYenile();
+        var a = document.activeElement, kart = a.matches(".form-ac") && a.closest(".form-karti"); /* odaktaki form yeniden çizince de odakta kalsın */
+        var mesgul = document.querySelector(".acilir, dialog[open]") || (durum.ekran === "liste" && !kart && a !== d.ana && d.ana.contains(a));
+        if (!mesgul && (durum.ekran === "liste" || durum.ekran === "doldur" && !d.ana.querySelector(".tesekkur") || (durum.ekran === "duzenle" && durum.sekme === "cevaplar"))) ciz({ odakId: kart ? kart.dataset.id : null });
+      },
+      metin: {
+        acik: "Bu form linkle açık: linki olan herkes doldurabilir.",
+        sor: "Linki olan herkes formu girişsiz açıp doldurabilir. Gelen cevapları yalnız siz görürsünüz. Formu değiştirirseniz linkteki de değişir.",
+        hazir: "Bu linki istediğiniz kişiye gönderin. Cevaplar formun Cevaplar sekmesinde toplanır.",
+        kapat: "Link açılmaz olur ve linkten gelen cevaplar listeden kalkar, 7 gün sonra silinir. Cevapları tutmak istiyorsanız linki kapatmayın, Cevaplar sekmesinde “Cevap kabul ediliyor” işaretini kaldırın."
+      }
+    });
     await goster();
     V.disariyiDinle({
-      yukle: hepsiniYukle, ciz: function () { if (durum.ekran !== "doldur") return goster(); }, yanCiz: function () { if (durum.sekme === "cevaplar") ciz(); else yanMenuCiz(); },
+      yukle: hepsiniYukle, ciz: function () { if (durum.ekran !== "doldur" && durum.ekran !== "acik") return goster(); }, yanCiz: function () { if (durum.ekran === "duzenle" && durum.sekme === "cevaplar") ciz(); else yanMenuCiz(); },
       taslak: function () { return taslak && { kayit: taslak.form, koleksiyon: formlar, yeni: !taslak.kaydedildi }; },
       birak: function () { taslak = null; },
       bekliyor: function () { return zamanla.bekliyorMu(); }

@@ -754,3 +754,16 @@ select.arac-secim { min-height: 36px; padding-top: 0; padding-bottom: 0; border-
 .zengin-araclar { max-width: 100%; min-width: 0; }
 .ana-alan:focus, .ana-alan:focus-visible { outline: none; } /* ekran değişince odak buraya gelir, çerçeve göstermesin */
 @media (max-width: 400px) { .duzen-satir { gap: 4px; } .duzen-satir .geri-dugme span { display: none; } }
+
+/* Linkle paylaşma */
+.paylasim-serit { align-items: center; flex-wrap: wrap; }
+.paylasim-serit span { flex: 1; min-width: 180px; }
+.paylasim-penceresi { display: grid; gap: var(--b3); }
+.paylasim-dugmeler { display: flex; flex-wrap: wrap; gap: var(--b2); }
+.acik-alt { margin: var(--b6) auto 0; text-align: center; font-size: var(--boy-s); color: var(--metin-3); }
+/* Linki açan kişi yalnız paylaşılanı görür: menü, arama ve hesap yok */
+.acik-sayfa .kabuk { grid-template-columns: 1fr; grid-template-areas: "ust" "ana"; }
+.acik-sayfa :is(.yan-menu, .menu-dugmesi, .arama, .hesap-dugmesi) { display: none; }
+.acik-sayfa .ust-sag { margin-left: auto; }
+.acik-sayfa .marka .marka-ad { display: inline; }
+.simge-daireOnay path { stroke: var(--yuzey); } /* onay işareti dolu dairenin içinde görünsün */
