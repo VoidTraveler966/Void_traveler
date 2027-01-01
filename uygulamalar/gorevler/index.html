@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0b1e">
+  <meta name="description" content="Void's Tasks: listeler, alt görevler, bitiş tarihi ve sürükleyip sıralama.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://avatars.githubusercontent.com; connect-src 'self' https://gitmail-td5d.onrender.com; base-uri 'none'; form-action 'none'">
+  <link rel="canonical" href="https://voidtraveler966.github.io/Void_traveler/uygulamalar/gorevler/">
+  <title>Void's Tasks</title>
+  <link rel="icon" href="simge.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../ortak/tema.css?v=2">
+  <style>
+    /* ---------- Void's Tasks'a özel görünüm ---------- */
+    .gorev-alani { max-width: 760px; margin: 0 auto; }
+    .gorev-ekle {
+      display: flex; align-items: center; gap: var(--b2);
+      padding: var(--b1) var(--b2) var(--b1) var(--b3);
+      background: var(--yuzey); border: 1px solid var(--kenar); border-radius: var(--yc-l);
+      box-shadow: var(--golge-2); margin-bottom: var(--b5);
+    }
+    .gorev-ekle:focus-within { border-color: var(--vurgu); }
+    .gorev-ekle .simge-arti { color: var(--vurgu); margin-left: var(--b1); }
+    .gorev-ekle input { flex: 1; min-width: 0; border: 0; background: transparent; min-height: 48px; font-size: var(--boy-l); color: var(--metin); padding: 0; }
+    .gorev-ekle input::placeholder { color: var(--metin-3); }
+    .gorev-ekle input:focus-visible { outline: none; }
+    .gorev-ekle .tarih-secim { width: auto; min-height: 36px; font-size: var(--boy-s); border-radius: var(--yc-tam); }
+    @media (max-width: 520px) { .gorev-ekle .tarih-secim { display: none; } .gorev-ekle input { font-size: var(--boy-m); } }
+
+    .gorev-listesi, .alt-gorevler { list-style: none; margin: 0; padding: 0; }
+    .gorev-listesi { background: var(--yuzey); border: 1px solid var(--kenar); border-radius: var(--yc-m); overflow: hidden; }
+    .gorev { background: var(--yuzey); }
+    .gorev + .gorev { border-top: 1px solid var(--kenar); }
+    .gorev-satir { display: flex; align-items: flex-start; gap: var(--b1); padding: var(--b1) var(--b2) var(--b1) var(--b1); transition: background var(--gecis-hizli); }
+    .gorev-satir:hover { background: var(--yuzey-2); }
+    .alt-gorevler { padding-left: 44px; }
+    .alt-gorevler .gorev { border-top: 0; }
+    .alt-gorevler .gorev-satir { padding-top: 0; }
+    .tamam-dugmesi {
+      width: var(--dokunma); height: var(--dokunma); border: 0; background: transparent; color: var(--metin-3);
+      display: grid; place-items: center; border-radius: 50%; cursor: pointer; flex-shrink: 0; padding: 0;
+    }
+    .tamam-dugmesi:hover { color: var(--vurgu); background: var(--vurgu-soluk); }
+    .tamam-dugmesi[aria-checked="true"] { color: var(--vurgu); }
+    .gorev-icerik {
+      flex: 1; min-width: 0; padding: 9px 0; border: 0; background: transparent; text-align: left; cursor: pointer;
+      display: flex; flex-direction: column; gap: 4px; color: var(--metin); border-radius: var(--yc-s);
+    }
+    .gorev-baslik { font-size: var(--boy-m); line-height: 1.4; }
+    .gorev-baslik.bos { color: var(--metin-3); font-style: italic; }
+    .gorev-not { font-size: var(--boy-s); color: var(--metin-3); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; }
+    .gorev-bilgi { display: flex; gap: var(--b2); flex-wrap: wrap; align-items: center; }
+    .gorev.tamam .gorev-baslik { text-decoration: line-through; color: var(--metin-3); }
+    .gorev-satir .tutamak { opacity: 0; transition: opacity var(--gecis-hizli); }
+    .gorev-satir:hover .tutamak, .gorev-satir:focus-within .tutamak { opacity: 1; }
+    .gorev-satir .sil-dugmesi { opacity: 0; }
+    .gorev-satir:hover .sil-dugmesi, .gorev-satir:focus-within .sil-dugmesi { opacity: 1; }
+    @media (hover: none) { .gorev-satir .tutamak, .gorev-satir .sil-dugmesi { opacity: 1; } }
+    .siralama-kapali .tutamak { display: none; }
+    .siralama-kapali .gorev-satir { padding-left: var(--b2); }
+    .gorev.vurgulu > .gorev-satir { animation: vurgu-yan 1.2s ease-out; }
+    @keyframes vurgu-yan { from { background: var(--vurgu-soluk); } to { background: transparent; } }
+
+    .tamamlananlar { margin-top: var(--b5); }
+    .tamamlananlar > summary {
+      cursor: pointer; list-style: none; display: flex; align-items: center; gap: var(--b2);
+      min-height: var(--dokunma); color: var(--metin-2); font-weight: var(--kalin); padding: 0 var(--b2); border-radius: var(--yc-s);
+    }
+    .tamamlananlar > summary::-webkit-details-marker { display: none; }
+    .tamamlananlar > summary .simge { transition: transform var(--gecis-hizli); }
+    .tamamlananlar[open] > summary .simge-sag { transform: rotate(90deg); }
+    .tamamlananlar .gorev-listesi { margin-top: var(--b2); }
+    .arama-grup-baslik { font-size: var(--boy-s); color: var(--metin-2); font-weight: var(--kalin); margin: var(--b5) 0 var(--b2) var(--b1); }
+
+    /* Ayrıntı penceresi */
+    .ayrinti-baslik { font-size: var(--boy-xl); font-weight: 700; border: 0; background: transparent; width: 100%; color: var(--metin); padding: var(--b1) 0; resize: none; line-height: 1.35; }
+    .ayrinti-baslik:focus-visible { outline: none; }
+    .ayrinti-baslik::placeholder { color: var(--metin-3); }
+    .hizli-tarih { display: flex; gap: var(--b1); flex-wrap: wrap; margin-top: var(--b2); }
+    .ayrinti-alt { list-style: none; margin: 0 0 var(--b2); padding: 0; }
+    .ayrinti-alt li { display: flex; align-items: center; gap: var(--b1); }
+    .ayrinti-alt li input.alan { border-color: transparent; background: transparent; padding-left: 0; }
+    .ayrinti-alt li input.alan:focus { border-color: var(--vurgu); background: var(--zemin-2); padding-left: var(--b3); }
+    .ayrinti-alt li.tamam input.alan { text-decoration: line-through; color: var(--metin-3); }
+    .liste-duzen li { display: flex; gap: var(--b1); align-items: center; margin-bottom: var(--b1); }
+  </style>
+</head>
+<body class="yukleniyor">
+  <a class="atla-baglantisi" href="#icerik">İçeriğe geç</a>
+  <div class="kabuk" id="kabuk">
+    <header class="ust-cubuk">
+      <button class="dugme dugme-simge menu-dugmesi" id="menu-dugmesi" type="button" aria-label="Menüyü aç" aria-controls="yan-menu" aria-expanded="false"></button>
+      <a class="marka" href="../" aria-label="Void's uygulamaları">
+        <img src="simge.svg" alt="" width="32" height="32">
+        <span class="marka-ad">Void's <span class="marka-ek">Tasks</span></span>
+      </a>
+      <div class="arama" role="search">
+        <label class="gizli-metin" for="arama-kutusu">Görevlerde ara</label>
+        <input class="alan" id="arama-kutusu" type="search" placeholder="Ara" autocomplete="off" spellcheck="false" maxlength="200">
+      </div>
+      <div class="ust-sag" id="ust-sag"></div>
+    </header>
+    <nav class="yan-menu" id="yan-menu" aria-label="Listeler"></nav>
+    <div class="ortu-katman"></div>
+    <main class="ana-alan" id="icerik" tabindex="-1">
+      <p class="yukleme-yazi">Görevler yükleniyor…</p>
+      <noscript><p>Void's Tasks için tarayıcıda JavaScript açık olmalı.</p></noscript>
+    </main>
+  </div>
+  <button class="yuzen-dugme" id="yuzen-dugme" type="button" aria-label="Yeni görev" title="Yeni görev (N)"></button>
+
+  <script src="../ortak/depo.js?v=2" data-uygulama="gorevler" data-istemci="voids-tasks"></script>
+  <script src="../ortak/simgeler.js?v=2"></script>
+  <script src="../ortak/arac.js?v=2"></script>
+  <script src="../ortak/kabuk.js?v=2"></script>
+  <script src="../ortak/hesap.js?v=2"></script>
+  <script src="uygulama.js?v=2"></script>
+</body>
+</html>

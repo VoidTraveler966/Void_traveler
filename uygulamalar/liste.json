@@ -1,5 +1,11 @@
 {
   "uygulamalar": [
-    { "klasor": "notlar", "ad": "Void's Notes" }
+    { "klasor": "notlar", "ad": "Void's Notes" },
+    { "klasor": "gorevler", "ad": "Void's Tasks" },
+    { "klasor": "takvim", "ad": "Void's Calendar" },
+    { "klasor": "kayitlar", "ad": "Void's Saved" },
+    { "klasor": "formlar", "ad": "Void's Forms" },
+    { "klasor": "blog", "ad": "Void's Blog" },
+    { "klasor": "belgeler", "ad": "Void's Docs" }
   ]
 }

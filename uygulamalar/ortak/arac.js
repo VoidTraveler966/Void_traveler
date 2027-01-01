@@ -46,7 +46,9 @@
 
   /* Simgeli düğme: görünen yazı yoksa aria-label zorunlu */
   V.simgeDugme = function (simgeAdi, etiket, tiklayinca, ek) {
-    var o = Object.assign({ sinif: "dugme dugme-simge", type: "button", title: etiket, ozn: { "aria-label": etiket } }, ek || {});
+    var e = ek || {};
+    var o = Object.assign({ sinif: "dugme dugme-simge", type: "button", title: etiket }, e);
+    o.ozn = Object.assign({ "aria-label": etiket }, e.ozn || {}); /* ek özellikler etiketi silmesin */
     if (tiklayinca) o.on = Object.assign({ click: tiklayinca }, o.on || {});
     return V.el("button", o, V.simge(simgeAdi));
   };
@@ -392,7 +394,8 @@
   V.yaziAlaniMi = function (e) {
     if (!e || !e.tagName) return false;
     var t = e.tagName;
-    return t === "INPUT" || t === "TEXTAREA" || t === "SELECT" || e.isContentEditable;
+    return t === "INPUT" || t === "TEXTAREA" || t === "SELECT" || !!e.isContentEditable ||
+      !!(e.closest && e.closest('[contenteditable="true"]'));
   };
 
   V.kisayollar = function (liste) {
