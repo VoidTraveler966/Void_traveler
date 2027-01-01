@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0b1e">
+  <title>Void's uygulamaları</title>
+  <link rel="icon" href="notlar/simge.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="ortak/tema.css?v=1">
+  <style>
+    .giris { max-width: 880px; margin: 0 auto; padding: var(--b8) var(--b4); }
+    .giris h1 { font-size: var(--boy-2xl); font-weight: 700; display: flex; align-items: center; gap: var(--b3); }
+    .giris > p { color: var(--metin-2); margin: var(--b2) 0 var(--b7); }
+    .ust-sira { display: flex; align-items: center; gap: var(--b2); }
+    .ust-sira .dugme-simge { margin-left: auto; }
+    .uygulamalar { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--b3); list-style: none; padding: 0; margin: 0; }
+    .uygulama {
+      display: flex; align-items: center; gap: var(--b3);
+      min-height: 76px; padding: var(--b3) var(--b4);
+      background: var(--yuzey); border: 1px solid var(--kenar); border-radius: var(--yc-m);
+      color: var(--metin); text-decoration: none;
+      transition: border-color var(--gecis-hizli), box-shadow var(--gecis-hizli), transform var(--gecis-hizli);
+    }
+    a.uygulama:hover { border-color: var(--kenar-guclu); box-shadow: var(--golge-2); transform: translateY(-1px); }
+    .uygulama img, .uygulama .yer-tutucu { width: 44px; height: 44px; border-radius: 12px; flex-shrink: 0; }
+    .uygulama .yer-tutucu { background: var(--yuzey-3); border: 1px dashed var(--kenar-guclu); }
+    .uygulama strong { display: block; font-weight: var(--kalin); }
+    .uygulama small { color: var(--metin-3); font-size: var(--boy-xs); }
+    .uygulama.yakinda { opacity: .65; }
+  </style>
+</head>
+<body class="yukleniyor">
+  <main class="giris">
+    <div class="ust-sira"><h1>Void's</h1><span id="tema-yeri" class="dugme-simge"></span></div>
+    <p>Küçük, ücretsiz uygulamalar. Girmeden de çalışır; Void's Mail ile girersen kayıtların her cihazda olur.</p>
+    <ul class="uygulamalar">
+      <li><a class="uygulama" href="notlar/"><img src="notlar/simge.svg" alt=""><span><strong>Void's Notes</strong><small>Notlar ve listeler</small></span></a></li>
+      <li><div class="uygulama yakinda"><span class="yer-tutucu"></span><span><strong>Void's Tasks</strong><small>Yakında</small></span></div></li>
+      <li><div class="uygulama yakinda"><span class="yer-tutucu"></span><span><strong>Void's Calendar</strong><small>Yakında</small></span></div></li>
+      <li><div class="uygulama yakinda"><span class="yer-tutucu"></span><span><strong>Void's Saved</strong><small>Yakında</small></span></div></li>
+      <li><div class="uygulama yakinda"><span class="yer-tutucu"></span><span><strong>Void's Forms</strong><small>Yakında</small></span></div></li>
+      <li><div class="uygulama yakinda"><span class="yer-tutucu"></span><span><strong>Void's Blog</strong><small>Yakında</small></span></div></li>
+      <li><div class="uygulama yakinda"><span class="yer-tutucu"></span><span><strong>Void's Docs</strong><small>Yakında</small></span></div></li>
+    </ul>
+  </main>
+  <script src="ortak/depo.js?v=1"></script>
+  <script src="ortak/simgeler.js?v=1"></script>
+  <script src="ortak/arac.js?v=1"></script>
+  <script>
+    (function () {
+      var yer = document.getElementById("tema-yeri");
+      yer.replaceWith(Void.temaDugmesi());
+      Void.tema.baslat();
+    })();
+  </script>
+</body>
+</html>
