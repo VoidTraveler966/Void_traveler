@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0b1e">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="Void's Saved: bağlantı kaydetme, klasör, etiket ve arama.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://avatars.githubusercontent.com; connect-src 'self' https://gitmail-td5d.onrender.com; base-uri 'none'; form-action 'none'">
+  <link rel="canonical" href="https://voidtraveler966.github.io/Void_traveler/uygulamalar/kayitlar/">
+  <title>Void's Saved</title>
+  <link rel="icon" href="simge.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../ortak/tema.css?v=2">
+  <style>
+    /* ---------- Void's Saved'e özel görünüm ---------- */
+    .kayit-alani { max-width: 880px; margin: 0 auto; }
+    .hizli-ekle {
+      display: flex; align-items: center; gap: var(--b2); margin-bottom: var(--b5);
+      padding: var(--b1) var(--b1) var(--b1) var(--b4); background: var(--yuzey); border: 1px solid var(--kenar);
+      border-radius: var(--yc-l); box-shadow: var(--golge-2);
+    }
+    .hizli-ekle:focus-within { border-color: var(--vurgu); }
+    .hizli-ekle input { flex: 1; min-width: 0; border: 0; background: transparent; min-height: 48px; font-size: var(--boy-m); color: var(--metin); padding: 0; }
+    .hizli-ekle input::placeholder { color: var(--metin-3); }
+    .hizli-ekle input:focus-visible { outline: none; }
+    .hizli-ekle .simge-baglanti { color: var(--vurgu); }
+    .ekle-hata { margin: calc(var(--b3) * -1) 0 var(--b4) var(--b4); }
+
+    .baglantilar { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--b2); }
+    .baglantilar.kart-gorunum { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--b3); }
+    .baglanti {
+      display: flex; gap: var(--b3); align-items: flex-start; padding: var(--b3) var(--b3) var(--b3) var(--b4);
+      background: var(--yuzey); border: 1px solid var(--kenar); border-radius: var(--yc-m);
+      transition: border-color var(--gecis-hizli), box-shadow var(--gecis-hizli);
+      animation: kart-gir var(--gecis) var(--egri); min-width: 0;
+    }
+    .baglanti:hover, .baglanti:focus-within { border-color: var(--kenar-guclu); box-shadow: var(--golge-2); }
+    .kart-gorunum .baglanti { flex-direction: column; }
+    .site-rozeti {
+      width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0; display: grid; place-items: center;
+      font-weight: 700; font-size: var(--boy-l); color: var(--zemin); background: var(--rozet-renk, var(--vurgu));
+    }
+    .baglanti-govde { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+    .baglanti-baslik { font-size: var(--boy-m); font-weight: var(--kalin); color: var(--metin); text-decoration: none; overflow-wrap: anywhere; }
+    .baglanti-baslik:hover { color: var(--vurgu); text-decoration: underline; }
+    .baglanti-baslik .simge-disBaglanti { color: var(--metin-3); margin-left: 4px; vertical-align: -2px; }
+    .baglanti-adres { font-size: var(--boy-xs); color: var(--metin-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .baglanti-aciklama { font-size: var(--boy-s); color: var(--metin-2); white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .baglanti-ciplar { display: flex; gap: var(--b1); flex-wrap: wrap; margin-top: 2px; }
+    .baglanti-ciplar button.cip { cursor: pointer; }
+    .baglanti-ciplar button.cip:hover { border-color: var(--vurgu); color: var(--metin); }
+    .klasor-cip .nokta { width: 8px; height: 8px; border-radius: 50%; background: var(--klasor-renk, var(--vurgu)); }
+    .baglanti-arac { display: flex; gap: 0; flex-shrink: 0; }
+    .kart-gorunum .baglanti-arac { align-self: flex-end; margin-top: auto; }
+    .baglanti-arac .dugme-simge { width: 36px; height: 36px; }
+    .favori[aria-pressed="true"] { color: var(--yildiz); }
+    @media (max-width: 560px) {
+      .baglanti { flex-wrap: wrap; padding: var(--b3); }
+      .baglanti-arac { width: 100%; justify-content: flex-end; margin-top: -4px; }
+      .site-rozeti { width: 34px; height: 34px; font-size: var(--boy-m); }
+    }
+    .klasor-renk-nokta { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .yan-oge .klasor-renk-nokta { margin: 0 6px; }
+    .onay-satiri { display: flex; align-items: center; gap: var(--b2); min-height: var(--dokunma); cursor: pointer; }
+  </style>
+</head>
+<body class="yukleniyor">
+  <a class="atla-baglantisi" href="#icerik">İçeriğe geç</a>
+  <div class="kabuk" id="kabuk">
+    <header class="ust-cubuk">
+      <button class="dugme dugme-simge menu-dugmesi" id="menu-dugmesi" type="button" aria-label="Menüyü aç" aria-controls="yan-menu" aria-expanded="false"></button>
+      <a class="marka" href="../" aria-label="Void's uygulamaları">
+        <img src="simge.svg" alt="" width="32" height="32">
+        <span class="marka-ad">Void's <span class="marka-ek">Saved</span></span>
+      </a>
+      <div class="arama" role="search">
+        <label class="gizli-metin" for="arama-kutusu">Kayıtlarda ara</label>
+        <input class="alan" id="arama-kutusu" type="search" placeholder="Ara" autocomplete="off" spellcheck="false" maxlength="200">
+      </div>
+      <div class="ust-sag" id="ust-sag"></div>
+    </header>
+    <nav class="yan-menu" id="yan-menu" aria-label="Klasörler ve etiketler"></nav>
+    <div class="ortu-katman"></div>
+    <main class="ana-alan" id="icerik" tabindex="-1">
+      <p class="yukleme-yazi">Kayıtlar yükleniyor…</p>
+      <noscript><p>Void's Saved için tarayıcıda JavaScript açık olmalı.</p></noscript>
+    </main>
+  </div>
+  <button class="yuzen-dugme" id="yuzen-dugme" type="button" aria-label="Yeni bağlantı" title="Yeni bağlantı (N)"></button>
+
+  <script src="../ortak/depo.js?v=2" data-uygulama="kayitlar" data-istemci="voids-saved"></script>
+  <script src="../ortak/simgeler.js?v=2"></script>
+  <script src="../ortak/arac.js?v=2"></script>
+  <script src="../ortak/kabuk.js?v=2"></script>
+  <script src="../ortak/hesap.js?v=2"></script>
+  <script src="uygulama.js?v=2"></script>
+</body>
+</html>

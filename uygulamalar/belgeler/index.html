@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0b1e">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="Void's Docs: biçimli belge, belge listesi, kendiliğinden kayıt ve yazdırma.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://avatars.githubusercontent.com; connect-src 'self' https://gitmail-td5d.onrender.com; base-uri 'none'; form-action 'none'">
+  <link rel="canonical" href="https://voidtraveler966.github.io/Void_traveler/uygulamalar/belgeler/">
+  <title>Void's Docs</title>
+  <link rel="icon" href="simge.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../ortak/tema.css?v=2">
+  <style>
+    /* ---------- Void's Docs'a özel görünüm ---------- */
+    .belge-alani { max-width: 1100px; margin: 0 auto; }
+    .belgeler { list-style: none; margin: 0; padding: 0; }
+    .belge-izgara { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: var(--b5) var(--b4); }
+    .belge-liste { display: flex; flex-direction: column; gap: 2px; }
+    .belge-oge { min-width: 0; animation: kart-gir var(--gecis) var(--egri); }
+    .belge-ac { display: flex; flex-direction: column; gap: var(--b2); width: 100%; background: none; border: 0; padding: 0; text-align: left; color: var(--metin); cursor: pointer; border-radius: var(--yc-s); }
+    .belge-onizleme {
+      height: 240px; overflow: hidden; padding: 14px 14px 0; border-radius: var(--yc-s);
+      background: var(--yuzey); border: 1px solid var(--kenar); font-size: 6.5px; line-height: 1.5; color: var(--metin-2);
+      position: relative; transition: border-color var(--gecis-hizli), box-shadow var(--gecis-hizli), transform var(--gecis-hizli);
+      pointer-events: none;
+    }
+    .belge-onizleme::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 30%; background: linear-gradient(transparent, var(--yuzey)); }
+    .belge-onizleme p { min-height: 0; }
+    .belge-onizleme h1 { font-size: 11px; } .belge-onizleme h2 { font-size: 9.5px; } .belge-onizleme h3 { font-size: 8px; }
+    .belge-ac:hover .belge-onizleme, .belge-ac:focus-visible .belge-onizleme { border-color: var(--vurgu); box-shadow: var(--golge-2); }
+    .belge-ad { font-weight: var(--kalin); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .belge-ac:hover .belge-ad { color: var(--vurgu); }
+    .belge-bilgi { display: flex; align-items: center; gap: 2px; font-size: var(--boy-xs); color: var(--metin-3); }
+    .belge-meta { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .belge-bilgi .dugme-simge { width: 34px; height: 34px; }
+    .yildiz-dugme[aria-pressed="true"] { color: var(--yildiz); }
+    .belge-liste .belge-oge { display: flex; align-items: center; gap: var(--b3); padding: var(--b2) var(--b3); border-radius: var(--yc-s); }
+    .belge-liste .belge-oge:hover, .belge-liste .belge-oge:focus-within { background: var(--yuzey); }
+    .belge-liste .belge-ac { flex: 1; min-width: 0; min-height: var(--dokunma); justify-content: center; }
+    .belge-liste .belge-bilgi { flex-shrink: 0; }
+    @media (max-width: 560px) { .belge-izgara { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--b4) var(--b3); } .belge-onizleme { height: 200px; } .belge-liste .belge-oge { flex-wrap: wrap; } }
+
+    /* Ana hatlar */
+    .ana-hatlar { display: flex; flex-direction: column; gap: 1px; margin-bottom: var(--b2); }
+    .ana-hat { text-align: left; background: none; border: 0; color: var(--metin-2); padding: 6px var(--b3); border-radius: var(--yc-s); cursor: pointer; font-size: var(--boy-s); min-height: 34px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ana-hat:hover { background: var(--vurgu-soluk); color: var(--metin); }
+    .ana-hat-h2 { padding-left: calc(var(--b3) + 12px); }
+    .ana-hat-h3 { padding-left: calc(var(--b3) + 24px); font-size: var(--boy-xs); }
+    .ana-hat-bos { color: var(--metin-3); font-size: var(--boy-xs); padding: 0 var(--b3); }
+
+    /* Belge düzenleme: sayfa görünümü */
+    .belge-duzen { max-width: 900px; margin: 0 auto; }
+    .belge-baslik {
+      flex: 1; min-width: 0; font-size: var(--boy-l); font-weight: var(--kalin); color: var(--metin);
+      background: transparent; border: 1px solid transparent; border-radius: var(--yc-s); padding: 6px var(--b2); min-height: var(--dokunma);
+    }
+    .belge-baslik:hover { border-color: var(--kenar); }
+    .belge-baslik:focus { outline: none; border-color: var(--vurgu); box-shadow: 0 0 0 3px var(--vurgu-soluk); }
+    .belge-baslik::placeholder { color: var(--metin-3); }
+    .duzen-ust .zengin-araclar { border: 0; background: transparent; padding: 0; justify-content: center; }
+    .belge-kagit {
+      background: var(--yuzey); border: 1px solid var(--kenar); border-radius: 4px; box-shadow: var(--golge-2);
+      padding: 72px 80px; min-height: 80vh; max-width: 816px; margin: 0 auto;
+    }
+    .belge-kagit .zengin-alan { min-height: 60vh; }
+    .yazdir-baslik { display: none; }
+    .belge-alt-bilgi { max-width: 816px; margin: var(--b3) auto 0; display: flex; flex-wrap: wrap; gap: var(--b2) var(--b4); justify-content: space-between; font-size: var(--boy-xs); color: var(--metin-3); }
+    @media (max-width: 820px) { .belge-kagit { padding: 40px 32px; } }
+    @media (max-width: 560px) { .belge-kagit { padding: var(--b5) var(--b4); border-radius: var(--yc-m); box-shadow: none; } }
+
+    /* Yazdırma: yalnız belge, beyaz kâğıda siyah yazı */
+    @media print {
+      @page { margin: 2cm; }
+      html, body { background: #fff !important; color: #000 !important; }
+      body::before, body::after { display: none !important; }
+      .ust-cubuk, .yan-menu, .ortu-katman, .duzen-ust, .belge-alt-bilgi, .yuzen-dugme, .bildirimler, .atla-baglantisi, .kalicilik-uyarisi, .serit { display: none !important; }
+      .kabuk { display: block !important; min-height: 0; }
+      .ana-alan { padding: 0 !important; }
+      .belge-duzen, .belge-kagit { max-width: none; margin: 0; padding: 0; border: 0; box-shadow: none; background: #fff; min-height: 0; }
+      .belge-kagit .zengin-alan { min-height: 0; }
+      .yazdir-baslik { display: block; font-size: 24pt; font-weight: 700; margin: 0 0 14pt; color: #000; }
+      .zengin-metin, .zengin-metin h1, .zengin-metin h2, .zengin-metin h3, .zengin-metin blockquote { color: #000 !important; }
+      .zengin-metin { font-size: 12pt; line-height: 1.55; }
+      .zengin-metin a { color: #000; text-decoration: underline; }
+      .zengin-metin li::marker { color: #000; }
+      .zengin-metin a::after { content: " (" attr(href) ")"; font-size: 0.85em; color: #444; word-break: break-all; }
+      .zengin-metin blockquote { border-left-color: #999; }
+      .zengin-alan.bos::before { content: none; }
+      .zengin-metin h1, .zengin-metin h2, .zengin-metin h3 { break-after: avoid; page-break-after: avoid; }
+      .zengin-metin li, .zengin-metin p { orphans: 3; widows: 3; }
+    }
+  </style>
+</head>
+<body class="yukleniyor">
+  <a class="atla-baglantisi" href="#icerik">İçeriğe geç</a>
+  <div class="kabuk" id="kabuk">
+    <header class="ust-cubuk">
+      <button class="dugme dugme-simge menu-dugmesi" id="menu-dugmesi" type="button" aria-label="Menüyü aç" aria-controls="yan-menu" aria-expanded="false"></button>
+      <a class="marka" href="../" aria-label="Void's uygulamaları">
+        <img src="simge.svg" alt="" width="32" height="32">
+        <span class="marka-ad">Void's <span class="marka-ek">Docs</span></span>
+      </a>
+      <div class="arama" role="search">
+        <label class="gizli-metin" for="arama-kutusu">Belgelerde ara</label>
+        <input class="alan" id="arama-kutusu" type="search" placeholder="Ara" autocomplete="off" spellcheck="false" maxlength="200">
+      </div>
+      <div class="ust-sag" id="ust-sag"></div>
+    </header>
+    <nav class="yan-menu" id="yan-menu" aria-label="Belgeler ve ana hatlar"></nav>
+    <div class="ortu-katman"></div>
+    <main class="ana-alan" id="icerik" tabindex="-1">
+      <p class="yukleme-yazi">Belgeler yükleniyor…</p>
+      <noscript><p>Void's Docs için tarayıcıda JavaScript açık olmalı.</p></noscript>
+    </main>
+  </div>
+  <button class="yuzen-dugme" id="yuzen-dugme" type="button" aria-label="Yeni belge" title="Yeni belge (N)"></button>
+
+  <script src="../ortak/depo.js?v=2" data-uygulama="belgeler" data-istemci="voids-docs"></script>
+  <script src="../ortak/simgeler.js?v=2"></script>
+  <script src="../ortak/arac.js?v=2"></script>
+  <script src="../ortak/kabuk.js?v=2"></script>
+  <script src="../ortak/hesap.js?v=2"></script>
+  <script src="../ortak/zengin.js?v=2"></script>
+  <script src="uygulama.js?v=2"></script>
+</body>
+</html>
