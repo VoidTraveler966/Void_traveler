@@ -10,7 +10,7 @@
 
    "Yayınla" şimdilik yazıyı bu cihazdaki blog sayfasına koyar;
    internete hiçbir şey gönderilmez. Başkalarına açma
-   V.paylasma.paylas() ile sonra bağlanacak (ortak/paylasma.js).
+   ortak/paylasma.js içinde; linki açan kişi #/y/<kod> adresinde okur.
 
    Ekranlar adres çubuğundaki # ile değişir:
      #/            yazılarım (liste)
@@ -66,9 +66,10 @@
     return null;
   }
 
-  /* ekran: liste | yaz | oku | blog | yok */
+  /* ekran: liste | yaz | oku | blog | acik (linkle açılan başkasının yazısı) | yok */
   var durum = { ekran: "liste", bolum: "tumu", secim: null, arama: "", yaziId: null };
   var taslak = null; /* düzenlenen yazı: { yazi, kaydedildi, duzenleyici, gosterge } */
+  var acik = null;   /* linkle açılan yazı: { kod, kayit, blog, paylasan, hata } */
   var d = {};
 
   /* =========================================================
@@ -105,6 +106,7 @@
     var p = location.hash.replace(/^#\/?/, "").split("/").map(function (x) { try { return decodeURIComponent(x); } catch (e) { return ""; } });
     if (p[0] === "yaz" && kimlikMi(p[1])) return { ekran: "yaz", id: p[1] };
     if (p[0] === "oku" && kimlikMi(p[1])) return { ekran: "oku", id: p[1] };
+    if (p[0] === "y" && kimlikMi(p[1])) return { ekran: "acik", id: p[1] };
     if (p[0] === "blog") return { ekran: "blog" };
     return { ekran: "liste" };
   }
@@ -133,6 +135,9 @@
       else taslak = { yazi: V.kopya(y), kaydedildi: true };
     }
     if (r.ekran === "oku" && !yazilar.al(r.id)) durum.ekran = "yok";
+    document.body.classList.toggle("acik-sayfa", r.ekran === "acik");
+    if (r.ekran !== "acik") acik = null;
+    else if (!acik || acik.kod !== r.id) acikYukle(r.id);
     ciz();
     window.scrollTo(0, 0);
     var ae = document.activeElement;
@@ -153,6 +158,7 @@
       await yazilar.kaydet(kayit);
       t.yazi.degisme = kayit.degisme;
       t.kaydedildi = true;
+      P.guncelle(kayit);
       if (t.gosterge) t.gosterge.kaydedildi();
     } catch (h) {
       if (t.gosterge) t.gosterge.hata("Kaydedilemedi");
@@ -200,6 +206,7 @@
     yanMenuCiz();
     d.yuzen.hidden = !(durum.ekran === "liste" || durum.ekran === "blog");
     var ana = V.temizle(d.ana);
+    if (durum.ekran === "acik") { acikCiz(ana); return; }
     V.kalicilikUyarisi(ana);
     if (durum.ekran === "yaz") yaziEkrani(ana);
     else if (durum.ekran === "oku") okumaEkrani(ana);
@@ -276,6 +283,7 @@
           el("span", { sinif: "rozet" + (yayinda ? " basari" : ""), metin: yayinda ? "Yayında" : "Taslak" }),
           el("span", { metin: yayinda ? "Yayın: " + tarihUzun(y.yayinTarihi) : "Değişti: " + V.tarihYaz(y.degisme) }),
           el("span", { metin: sayiYaz(Z.kelimeSayisi(y.icerik)) + " kelime" }),
+          P.paylasiliMi(y.id) ? el("span", { metin: "Linkle açık" }) : null,
           y.etiketler.length ? el("span", { sinif: "yazi-etiketler", metin: y.etiketler.map(function (e) { return "#" + e; }).join(" ") }) : null)),
       el("div", { sinif: "yazi-arac" },
         V.simgeDugme("goz", "Oku", function () { git("#/oku/" + y.id); }),
@@ -305,12 +313,13 @@
     }, { etiket: "Yazı işlemleri" });
   }
 
-  function paylasPenceresi(y) {
-    return P.pencere("blog", y, {
-      aciklama: "Sunucu bağlanınca “" + V.kisalt(yaziAdi(y), 60) + "” yazısını bir bağlantıyla herkese açabileceksiniz.",
-      simdilik: "Şimdilik blog sayfanızı yalnız siz görürsünüz.",
-      yerel: ["Okuma sayfasını aç", function () { git("#/oku/" + y.id); }]
-    });
+  async function paylasPenceresi(y) {
+    if (y.durum !== "yayinda") {
+      if (!(await V.onayla({ baslik: "Önce yayınlansın mı?", mesaj: "Yalnız yayındaki yazılar paylaşılır. Bu yazı daha taslak.", evet: "Yayınla" }))) return;
+      await yayinDegistir(y.id);
+    }
+    var k = yazilar.al(y.id);
+    if (k && k.durum === "yayinda") return P.pencere(k, yaziAdi(k));
   }
 
   /* =========================================================
@@ -350,7 +359,9 @@
     if ((await V.dene(function () { return yazilar.sil(id).then(function () { return true; }); }, "Yazı silinemedi.")) === undefined) return;
     if (taslak && taslak.yazi.id === id) { zamanla.iptal(); taslak = null; }
     if (durum.ekran !== "liste") git("#/"); else ciz({ odakId: komsu ? komsu.dataset.id : null });
-    V.bildir("Yazı silindi", { geriAl: async function () { await yazilar.geriYaz(yedek); if (durum.ekran === "liste") ciz({ odakId: id }); else ciz(); } });
+    var paylasiliydi = P.paylasiliMi(id);
+    P.kapat(id);
+    V.bildir("Yazı silindi", { geriAl: async function () { await yazilar.geriYaz(yedek); if (durum.ekran === "liste") ciz({ odakId: id }); else ciz(); if (paylasiliydi) P.yenidenAc(yedek); } });
   }
 
   /* Yayınla / yayından kaldır. Düzenleme ekranındaysa taslak üzerinden. */
@@ -371,14 +382,16 @@
     else tamam = (await V.dene(function () { return yazilar.kaydet(y).then(function () { return true; }); }, "Yazı kaydedilemedi.")) !== undefined;
     if (!tamam) { Object.assign(y, onceki); return; }
     ciz(durum.ekran === "liste" ? { odakId: id } : {});
-    var yayinda = y.durum === "yayinda";
-    V.bildir(yayinda ? "Yazı yayınlandı. Blog sayfanızda görünüyor (şimdilik yalnız size)." : "Yazı yayından kaldırıldı, taslaklara döndü.", {
+    var yayinda = y.durum === "yayinda", paylasiliydi = !yayinda && P.paylasiliMi(id);
+    if (!yayinda) P.kapat(id);
+    V.bildir(yayinda ? "Yazı blog sayfanıza kondu. Başkaları okusun diye Paylaş'a basın." : paylasiliydi ? "Yazı yayından kaldırıldı, linki de kapandı." : "Yazı yayından kaldırıldı, taslaklara döndü.", {
       geriAl: async function () {
         var hedef = taslak && taslak.yazi.id === id ? taslak.yazi : yazilar.al(id);
         if (!hedef) return;
         Object.assign(hedef, onceki);
         if (taslak && taslak.yazi.id === id) await taslakKaydet(); else await yazilar.kaydet(hedef);
         ciz();
+        if (paylasiliydi) P.yenidenAc(yazilar.al(id)); else if (yayinda) P.kapat(id);
       }
     });
   }
@@ -390,6 +403,7 @@
       ayar.deger.ad = ad.value.trim().replace(/\s+/g, " ");
       ayar.deger.aciklama = aciklama.value.trim();
       await ayar.kaydet();
+      P.hepsiniGuncelle();
       p.kapat(true);
       ciz();
       V.bildir("Blog bilgileri kaydedildi");
@@ -491,17 +505,8 @@
       el("button", { sinif: "dugme dugme-kucuk", type: "button", on: { click: function () { git("#/yaz/" + y.id); } } }, V.simge("kalem", 18), "Düzenle")));
     if (!yayinda) kap.appendChild(el("div", { sinif: "serit uyari" }, V.simge("bilgi", 20), el("span", { metin: "Bu yazı taslak. Yayınlayınca blog sayfanızda görünür." }),
       el("button", { sinif: "dugme dugme-kucuk dugme-ana", type: "button", on: { click: function () { yayinDegistir(y.id); } } }, "Yayınla")));
-    var makale = el("article", { sinif: "okuma", ozn: { "aria-labelledby": "okuma-baslik" } },
-      el("p", { sinif: "okuma-blog", metin: blogAdi() }),
-      el("h1", { id: "okuma-baslik", metin: yaziAdi(y) }),
-      el("p", { sinif: "okuma-bilgi", metin: (yayinda ? tarihUzun(y.yayinTarihi) : "Taslak · " + V.tarihYaz(y.degisme)) + " · " + okumaSuresi(y.icerik) + " dk okuma" }),
-      y.etiketler.length ? el("div", { sinif: "okuma-etiketler" }, y.etiketler.map(function (e) { return el("span", { sinif: "cip", metin: "#" + e }); })) : null);
-    var govde = el("div", { sinif: "zengin-metin okuma-govde" });
-    govde.appendChild(Z.dom(y.icerik));
-    if (Z.bosMu(y.icerik)) govde.appendChild(el("p", { sinif: "kucuk-yazi", metin: "Bu yazı henüz boş." }));
-    makale.appendChild(govde);
-    kap.appendChild(makale);
-    kap.appendChild(P.yakindaSeridi("Bu sayfayı şimdilik yalnız siz görürsünüz. Yazıyı bağlantıyla herkese açma yakında."));
+    kap.appendChild(makaleCiz(y, blogAdi(), yayinda));
+    if (yayinda) kap.appendChild(P.serit(y, "Bu yazıyı yalnız siz görüyorsunuz. Başkaları okusun diye linkini gönderin.", function () { paylasPenceresi(y); }));
     var digerleri = yayindakiler().filter(function (x) { return x.id !== y.id; }).slice(0, 3);
     if (digerleri.length) {
       kap.appendChild(el("h2", { sinif: "alt-baslik", metin: "Diğer yazılar" }));
@@ -512,6 +517,41 @@
     ana.appendChild(kap);
   }
 
+  /* Yazının okunan hali; hem sahibinin hem linki açanın gördüğü */
+  function makaleCiz(y, ustYazi, yayinda) {
+    var makale = el("article", { sinif: "okuma", ozn: { "aria-labelledby": "okuma-baslik" } },
+      el("p", { sinif: "okuma-blog", metin: ustYazi }),
+      el("h1", { id: "okuma-baslik", metin: yaziAdi(y) }),
+      el("p", { sinif: "okuma-bilgi", metin: (yayinda ? tarihUzun(y.yayinTarihi) : "Taslak · " + V.tarihYaz(y.degisme)) + " · " + okumaSuresi(y.icerik) + " dk okuma" }),
+      y.etiketler.length ? el("div", { sinif: "okuma-etiketler" }, y.etiketler.map(function (e) { return el("span", { sinif: "cip", metin: "#" + e }); })) : null);
+    var govde = el("div", { sinif: "zengin-metin okuma-govde" });
+    govde.appendChild(Z.dom(y.icerik));
+    if (Z.bosMu(y.icerik)) govde.appendChild(el("p", { sinif: "kucuk-yazi", metin: "Bu yazı henüz boş." }));
+    makale.appendChild(govde);
+    return makale;
+  }
+
+  /* Linkle açılan yazı (başkasının) */
+  function acikYukle(kod) {
+    var a = acik = { kod: kod };
+    P.acikOku(kod).then(function (v) {
+      a.kayit = v.tur === "blog" ? yaziTemizle(v.veri) : null;
+      a.paylasan = V.metinAl(v.paylasan, 60);
+      if (a.kayit) a.blog = V.metinAl(v.veri.blog, SINIR.blogAdi).trim(); else a.hata = { kod: "yok", message: "Bu link bir yazı linki değil." };
+    }, function (h) { a.hata = h; }).then(function () { if (acik === a && durum.ekran === "acik") ciz(); });
+  }
+  function acikCiz(ana) {
+    P.acikEkran(ana, {
+      durum: acik, ad: "Void's Blog", kendin: "Kendi blogunu yaz",
+      yenidenDene: function () { acikYukle(acik.kod); ciz(); },
+      ciz: function (ana, y, paylasan) {
+        var ust = acik.blog ? acik.blog + " · " + paylasan : paylasan;
+        document.title = yaziAdi(y) + " · " + ust;
+        ana.appendChild(el("div", { sinif: "okuma-sayfa" }, makaleCiz(y, ust, true)));
+      }
+    });
+  }
+
   function blogEkrani(ana) {
     document.title = blogAdi();
     var kap = el("div", { sinif: "okuma-sayfa blog-sayfasi" });
@@ -519,7 +559,7 @@
       el("h1", { metin: blogAdi() }),
       ayar.deger.aciklama.trim() ? el("p", { metin: ayar.deger.aciklama }) : null,
       el("button", { sinif: "dugme dugme-kucuk dugme-hayalet", type: "button", on: { click: ayarPenceresi } }, V.simge("kalem", 16), "Adı ve açıklamayı değiştir")));
-    kap.appendChild(P.yakindaSeridi("Blog sayfanızı şimdilik yalnız siz görürsünüz. Herkese açma yakında."));
+    kap.appendChild(el("p", { sinif: "kucuk-yazi", metin: "Bu sayfayı yalnız siz görürsünüz. Bir yazıyı başkaları okusun diye yazının Paylaş düğmesine basın." }));
     var liste = yayindakiler();
     if (!liste.length) {
       kap.appendChild(V.bosEkran("yayin", "Henüz yayınlanmış yazı yok", "Bir yazıyı yayınlayınca okurların göreceği hali burada olur.", ["Yazı yaz", yeniYazi]));
@@ -544,7 +584,7 @@
      9. Kısayollar ve başlangıç
      ========================================================= */
   var KISAYOLLAR = [
-    { tus: "n", aciklama: "Yeni yazı", calis: yeniYazi },
+    { tus: "n", aciklama: "Yeni yazı", calis: function () { if (durum.ekran !== "acik") yeniYazi(); } },
     { tus: "/", aciklama: "Yazılarda ara", gosterim: "/ / Ctrl+K", calis: function () { d.arama.focus(); d.arama.select(); } },
     { tus: "k", ctrl: true, calis: function () { d.arama.focus(); d.arama.select(); } },
     { tus: "s", ctrl: true, aciklama: "Kaydet", calis: async function () {
@@ -580,9 +620,23 @@
     window.addEventListener("hashchange", function () { goster(); });
     window.addEventListener("pagehide", function () { if (zamanla.bekliyorMu()) zamanla.hemen(); });
     document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden" && zamanla.bekliyorMu()) zamanla.hemen(); });
+    await P.bagla({
+      harf: "y", al: function (id) { return yazilar.al(id); }, uygunMu: function (y) { return y.durum === "yayinda"; },
+      paket: function (y) { return Object.assign({}, y, { blog: ayar.deger.ad.trim() }); },
+      degisince: function () {
+        var a = document.activeElement, satir = a.matches(".yazi-ac") && a.closest(".yazi-satiri"); /* odaktaki yazı yeniden çizince de odakta kalsın */
+        if (!document.querySelector(".acilir, dialog[open]") && (durum.ekran === "oku" || (durum.ekran === "liste" && (satir || a === d.ana || !d.ana.contains(a))))) ciz({ odakId: satir ? satir.dataset.id : null });
+      },
+      metin: {
+        acik: "Bu yazı linkle açık: linki olan herkes okuyabilir.",
+        sor: "Linki olan herkes yazıyı girişsiz okuyabilir. Yazıyı değiştirirseniz linkteki de değişir.",
+        hazir: "Bu linki istediğiniz kişiye gönderin.",
+        kapat: "Link artık açılmaz. Yazı sizde durur."
+      }
+    });
     await goster();
     V.disariyiDinle({
-      yukle: hepsiniYukle, ciz: goster, yanCiz: yanMenuCiz,
+      yukle: hepsiniYukle, ciz: function () { if (durum.ekran !== "acik") return goster(); }, yanCiz: yanMenuCiz,
       taslak: function () { return taslak && { kayit: taslak.yazi, koleksiyon: yazilar, yeni: !taslak.kaydedildi }; },
       birak: function () { taslak = null; },
       bekliyor: function () { return zamanla.bekliyorMu(); }

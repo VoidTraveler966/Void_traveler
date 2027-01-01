@@ -14,9 +14,10 @@ const DEPO = 'gitmail-giris';
 const b64 = (x) => btoa(String.fromCharCode(...new Uint8Array(x))).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
 const rastgele = () => b64(crypto.getRandomValues(new Uint8Array(32)));
 
-async function sor(yol, anahtar, ek = {}) {
+export async function sor(yol, anahtar, ek = {}) {
   const c = await fetch(SITE + '/oauth/' + yol, { ...ek, headers: { ...(anahtar && { authorization: 'Bearer ' + anahtar }), ...ek.headers } });
-  if (!c.ok) throw Object.assign(new Error(AD + ': ' + c.status), { durum: c.status }); // 401: yeniden giriş gerekir
+  // durum 401: yeniden giriş gerekir; kod: sunucunun verdiği kısa neden
+  if (!c.ok) throw Object.assign(new Error(AD + ': ' + c.status), { durum: c.status, kod: (await c.json().catch(() => null))?.error });
   return c.json();
 }
 export const kisiOku = (anahtar) => sor('kisi', anahtar);
