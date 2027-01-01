@@ -1,5 +1,5 @@
-// Gitmail'den alınan kopya (https://gitmail-td5d.onrender.com/gir.js). Burada durur ki Gitmail uyurken de düğme hemen çıksın.
-// "Gitmail ile gir" düğmesi. Başka sitelere konur, kullanımı:
+// Void's Mail'den alınan kopya (https://gitmail-td5d.onrender.com/gir.js). Burada durur ki site uyurken de düğme hemen çıksın.
+// "Void's Mail ile gir" düğmesi. Başka sitelere konur, kullanımı:
 //   <div id="gitmail-gir"></div>
 //   <script type="module">
 //     import { girisKur } from 'https://gitmail-td5d.onrender.com/gir.js';
@@ -9,14 +9,14 @@
 // kayitOku(anahtar) → { veri, surum }, kayitYaz(anahtar, veri, surum) → { surum }: kişi başına en çok 200 KB ilerleme saklar.
 // surum verilirse, kayıt o arada başka cihazda değiştiyse yazmaz ve durum 409 olur: yeniden oku, birleştir, yaz.
 // Kendi sunucun varsa ona kisi'yi değil anahtar'ı yolla; sunucun /oauth/kisi adresinden kimliği sorup istemci'yi karşılaştırsın.
-const SITE = 'https://gitmail-td5d.onrender.com';
+const AD = "Void's Mail", SITE = 'https://gitmail-td5d.onrender.com';
 const DEPO = 'gitmail-giris';
 const b64 = (x) => btoa(String.fromCharCode(...new Uint8Array(x))).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
 const rastgele = () => b64(crypto.getRandomValues(new Uint8Array(32)));
 
 async function sor(yol, anahtar, ek = {}) {
   const c = await fetch(SITE + '/oauth/' + yol, { ...ek, headers: { ...(anahtar && { authorization: 'Bearer ' + anahtar }), ...ek.headers } });
-  if (!c.ok) throw Object.assign(new Error('Gitmail: ' + c.status), { durum: c.status }); // 401: yeniden giriş gerekir
+  if (!c.ok) throw Object.assign(new Error(AD + ': ' + c.status), { durum: c.status }); // 401: yeniden giriş gerekir
   return c.json();
 }
 export const kisiOku = (anahtar) => sor('kisi', anahtar);
@@ -24,7 +24,7 @@ export const kayitOku = (anahtar) => sor('kayit', anahtar);
 export const kayitYaz = (anahtar, veri, surum) => sor('kayit' + (surum === undefined ? '' : '?surum=' + surum), anahtar, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(veri) });
 export const cikis = (anahtar) => sor('anahtar', anahtar, { method: 'DELETE' });
 
-// Gitmail'e gönderir
+// Giriş sayfasına gönderir
 export async function girisBaslat({ istemci, donus = location.origin + location.pathname }) {
   const dogrulayici = rastgele(), durum = rastgele();
   sessionStorage.setItem(DEPO, JSON.stringify({ dogrulayici, durum, istemci, donus }));
@@ -49,9 +49,9 @@ export async function girisKur({ istemci, yer, girince, olmayinca = console.erro
   const d = document.createElement('button');
   d.type = 'button';
   const g = document.createElement('span');
-  g.textContent = 'Gitmail'[0];
+  g.textContent = AD[0];
   Object.assign(g.style, { display: 'inline-grid', placeItems: 'center', width: '24px', height: '24px', borderRadius: '8px', color: '#fff', background: 'linear-gradient(150deg, #5b67e8, #8b5cf0)', fontWeight: '700', fontSize: '14px' });
-  d.append(g, 'Gitmail ile gir');
+  d.append(g, AD + ' ile gir');
   Object.assign(d.style, { display: 'inline-flex', alignItems: 'center', gap: '10px', padding: '10px 16px', border: '1px solid #3a4090', borderRadius: '10px', background: '#13163c', color: '#eef0ff', font: '600 15px system-ui, sans-serif', cursor: 'pointer' });
   d.addEventListener('click', () => girisBaslat({ istemci, donus }));
   (typeof yer === 'string' ? document.querySelector(yer) : yer).replaceChildren(d);
